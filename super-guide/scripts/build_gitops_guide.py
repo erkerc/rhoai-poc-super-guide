@@ -3,7 +3,7 @@
 
 Generates:
   1. deliverables/rhoai-poc-super-guide/guides/gitops-kustomize-runbook.html
-  2. deliverables/rhoai-poc-gitops/gitops-guide.html (standalone copy inside the GitOps repo)
+  2. gitops/gitops-guide.html (standalone copy inside the GitOps folder)
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def sec_head(ico_placeholder: str, kicker: str, title: str, step_id: str | None 
 # ---------------------------------------------------------------------------
 # SVG Diagram 1: Kustomize Repository & Modular Submodule Topology
 # ---------------------------------------------------------------------------
-SVG_GITOPS_TOPO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" role="img" aria-label="rhoai-poc-gitops Kustomize Repository and Submodule Topology">
+SVG_GITOPS_TOPO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" role="img" aria-label="rhoai-poc-super-guide Kustomize Repository and Submodule Topology">
   <defs>
     <marker id="arr-g1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M0 1 L9 5 L0 9 z" fill="#4d4d4f"/>
@@ -140,7 +140,7 @@ SVG_GITOPS_TOPO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 34
 
   <g class="arch-node" data-title="Standalone GitOps Folder (gitops/)" data-sub="Ready for GitHub / GitLab / Gitea &amp; Argo CD" data-tip="All 10 Kustomize directories (3 overlays + 7 submodules) are validated with kustomize build inside this unified repository.">
     <rect x="16" y="282" width="888" height="44" rx="6" fill="#f2f2f2" stroke="#151515" stroke-width="1.4"/>
-    <text x="460" y="302" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="12" font-weight="700" fill="#151515">gitops/ — Push rhoai-poc to Any Git Remote for OpenShift GitOps (Argo CD)</text>
+    <text x="460" y="302" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="12" font-weight="700" fill="#151515">gitops/ — Push rhoai-poc-super-guide to GitHub (erkerc) for OpenShift GitOps</text>
     <text x="460" y="318" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#4d4d4f">3 Overlays + 7 Submodules + Idempotent Scripts + Parameterized versions.env + Live-Verified on OCP 4.22.22</text>
   </g>
 </svg>"""
@@ -345,7 +345,7 @@ oc apply -k submodules/07-workbenches
 # Verify Workbench pod (2/2: workbench + auto-injected kube-rbac-proxy + CA bundle)
 oc get pods -n poc-workbench"""
 
-YAML_ARGOCD_APP = """# Example OpenShift GitOps (Argo CD) Application pointing at your pushed rhoai-poc-gitops repo
+YAML_ARGOCD_APP = """# Example OpenShift GitOps (Argo CD) Application pointing at erkerc/rhoai-poc-super-guide
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -354,7 +354,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/<your-org>/rhoai-poc.git
+    repoURL: https://github.com/erkerc/rhoai-poc-super-guide.git
     targetRevision: main
     path: gitops/overlays/custom
   destination:
@@ -376,7 +376,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/<your-org>/rhoai-poc.git
+    repoURL: https://github.com/erkerc/rhoai-poc-super-guide.git
     targetRevision: main
     path: gitops/submodules/05-mlflow
   destination:
@@ -397,7 +397,7 @@ def build_sections() -> str:
         + sec_head("__ICO_STD_ARCHITECT__", "GitOps Architecture", "Kustomize Repository, Overlays &amp; Modular Submodules")
         + '<p class="lede">Kustomize overlays &amp; 7 modular PoC packages in <code>gitops/</code>. Need manual CLI? See <a href="platform-operators-runbook.html"><strong>Module 00</strong></a>.</p>'
         + pt.arch_diagram(
-            "Diagram 01 · rhoai-poc-gitops Kustomize Overlay &amp; Submodule Topology",
+            "Diagram 01 · gitops/ Kustomize Overlay &amp; Submodule Topology",
             SVG_GITOPS_TOPO,
             "Kustomize GitOps Repository",
             "3 Overlays + 7 Submodules",
@@ -417,7 +417,7 @@ def build_sections() -> str:
 
     parts.append(
         '<section id="step1" data-step="s1">'
-        + sec_head("__ICO_COMP_PLUGIN__", "Step 01 · Repo &amp; Local Build", "Inspect rhoai-poc-gitops &amp; Validate All 10 Kustomize Packages", "s1")
+        + sec_head("__ICO_COMP_PLUGIN__", "Step 01 · Repo &amp; Local Build", "Inspect gitops/ &amp; Validate All 10 Kustomize Packages", "s1")
         + '<p class="lede">Verify all 3 overlays and 7 submodules render with <code>kustomize build</code>.</p>'
         + pt.fold_code("Inspect git history &amp; validate all 3 overlays + 7 submodules locally", CMD_REPO_INSPECT, "Bash / Kustomize")
         + pt.fold_note(
@@ -526,7 +526,7 @@ def build_sections() -> str:
     parts.append(
         '<section id="step12" data-step="s12">'
         + sec_head("__ICO_STD_AUTOMATION__", "Step 12 · Argo CD", "Reconcile Platform &amp; Submodules via OpenShift GitOps", "s12")
-        + '<p class="lede">Attach Argo CD Applications to your pushed <code>rhoai-poc-gitops</code> repository.</p>'
+        + '<p class="lede">Attach Argo CD Applications to <code>erkerc/rhoai-poc-super-guide</code>.</p>'
         + pt.fold_code("Argo CD Application manifests (Operators + Submodules)", YAML_ARGOCD_APP, "YAML")
         + '</section>'
     )
@@ -600,7 +600,7 @@ def main() -> None:
     if res.get("status") != "PASS":
         sys.exit(1)
 
-    # Also copy standalone HTML directly into deliverables/rhoai-poc-gitops/gitops-guide.html
+    # Also copy standalone HTML directly into gitops/gitops-guide.html
     if GITOPS_DIR.exists():
         shutil.copy2(OUT_PATH, GITOPS_COPY)
         print("COPIED STANDALONE:", GITOPS_COPY)

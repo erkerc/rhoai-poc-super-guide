@@ -1344,7 +1344,7 @@ def main() -> None:
         (
             "<ul>"
             "<li><strong>No hidden scripts:</strong> Every command is direct <code>oc</code> and every YAML block is complete &amp; standalone for Console <strong>+ Import YAML</strong> or <code>oc apply -f -</code>.</li>"
-            "<li><strong>Prefer declarative GitOps / Kustomize?</strong> Open the dedicated <a href=\"gitops-kustomize-runbook.html\"><strong>G0 · GitOps &amp; Kustomize Automation Guide</strong></a> covering <code>deliverables/rhoai-poc-gitops/</code> and all 7 submodule packages.</li>"
+            "<li><strong>Prefer declarative GitOps / Kustomize?</strong> Open the dedicated <a href=\"gitops-kustomize-runbook.html\"><strong>G0 · GitOps &amp; Kustomize Automation Guide</strong></a> covering <code>gitops/</code> and all 7 submodule packages.</li>"
             "</ul>"
         ),
         kind="ok",

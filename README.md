@@ -102,12 +102,12 @@ done
 
 ---
 
-## Push to Your Git Remote & Enable GitHub Pages / Argo CD
+## Push to GitHub & Enable GitHub Pages / Argo CD
 
 ```bash
-git remote add origin https://github.com/<your-org>/rhoai-poc.git
+git remote -v   # origin -> https://github.com/erkerc/rhoai-poc-super-guide.git
 git push -u origin main
 ```
 
-- **GitHub Pages:** Settings → Pages → Source: `Deploy from a branch` → `main` / `/ (root)`. Opening the Pages URL redirects straight to `super-guide/index.html`.
-- **OpenShift GitOps (Argo CD):** Point your `Application` resources at `path: gitops/overlays/custom` and `path: gitops/submodules/<module>` with `ServerSideApply=true` and `SkipDryRunOnMissingResource=true`.
+- **GitHub Pages:** Settings → Pages → Source: `Deploy from a branch` → `main` / `/ (root)`. Opening `https://erkerc.github.io/rhoai-poc-super-guide/` redirects straight to `super-guide/index.html`.
+- **OpenShift GitOps (Argo CD):** Point your `Application` resources at `https://github.com/erkerc/rhoai-poc-super-guide.git` (`path: gitops/overlays/custom` and `path: gitops/submodules/<module>`) with `ServerSideApply=true` and `SkipDryRunOnMissingResource=true`.
