@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm
+resources:
+  - workload.yaml
+configMapGenerator:
+  - name: mortgage-tool-source
+    files:
+      - server.py
+      - mortgage_3730.json
+  - name: mortgage-3730-request
+    files:
+      - request.json
+    options:
+      disableNameSuffixHash: true

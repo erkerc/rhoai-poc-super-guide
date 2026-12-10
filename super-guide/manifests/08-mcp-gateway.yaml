@@ -1,0 +1,212 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: poc-client
+  namespace: my-agent-project
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: poc-gateway-ingress
+  namespace: gateway-system
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: my-agent-project
+      ports:
+        - port: 8001
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway-system
+      ports:
+        - port: 8080
+          protocol: TCP
+        - port: 8001
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: poc-tool-ingress
+  namespace: mcp-test
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  - gateway-system
+                  - mcp-system
+      ports:
+        - port: 9090
+          protocol: TCP
+---
+apiVersion: kuadrant.io/v1
+kind: AuthPolicy
+metadata:
+  name: mcp-poc-client
+  namespace: gateway-system
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    sectionName: mcp
+  defaults:
+    rules:
+      authentication:
+        poc-token:
+          kubernetesTokenReview:
+            audiences:
+              - poc-mcp-gateway
+      authorization:
+        dedicated-client:
+          patternMatching:
+            patterns:
+              - any:
+                  - selector: auth.identity.user.username
+                    operator: eq
+                    value: system:serviceaccount:my-agent-project:poc-client
+                  - all:
+                      - selector: auth.identity.user.username
+                        operator: eq
+                        value: system:serviceaccount:llm:playground-mortgage
+                      - selector: context.request.http.headers.x-mcp-virtualserver
+                        operator: eq
+                        value: mcp-system/mortgage-3730
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-options
+  namespace: gateway-system
+data:
+  service: |
+    spec:
+      type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mcp-gateway
+  namespace: gateway-system
+spec:
+  gatewayClassName: openshift-default
+  infrastructure:
+    parametersRef:
+      group: ''
+      kind: ConfigMap
+      name: mcp-options
+  listeners:
+    # OGX connects to the internal Service and sends this listener hostname in Host.
+    - name: mcp
+      hostname: mcp.example.com
+      port: 8001
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp-system
+    - name: mcps
+      hostname: poc-status.mcp.local
+      port: 8001
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  - mcp-system
+                  - mcp-test
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-mcp-system
+  namespace: gateway-system
+spec:
+  from:
+    - group: mcp.kuadrant.io
+      kind: MCPGatewayExtension
+      namespace: mcp-system
+  to:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: mcp-gateway
+---
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPGatewayExtension
+metadata:
+  name: mcp-gateway-one
+  namespace: mcp-system
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    namespace: gateway-system
+    sectionName: mcp
+  httpRouteManagement: Enabled
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: poc-status
+  namespace: mcp-test
+  labels:
+    mcp-server: 'true'
+spec:
+  parentRefs:
+    - name: mcp-gateway
+      namespace: gateway-system
+      sectionName: mcps
+  hostnames:
+    - poc-status.mcp.local
+  rules:
+    - backendRefs:
+        - name: poc-status
+          port: 9090
+---
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPServerRegistration
+metadata:
+  name: poc-status
+  namespace: mcp-test
+spec:
+  prefix: poc_
+  path: /mcp
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: poc-status
+    namespace: mcp-test
+---
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPVirtualServer
+metadata:
+  name: poc-tools
+  namespace: mcp-system
+spec:
+  description: PoC status tools
+  tools:
+    - poc_status

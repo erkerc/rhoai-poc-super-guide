@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openshift-mcp-server
+  namespace: mcp-poc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openshift-mcp-server-config
+  namespace: mcp-poc
+data:
+  config.toml: |
+    port = "8080"
+    read_only = true
+    toolsets = ["core"]
+    enabled_tools = ["pods_list_in_namespace"]
+    cluster_auth_mode = "kubeconfig"
+---
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: poc-time-server
+  namespace: mcp-poc
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: registry.redhat.io/openshift-mcp/openshift-mcp-server-rhel9@sha256:a551fd58f7b2a7505a76ba2109ae5a8f031606605490c9c68d60f91f502f6fe5
+  config:
+    port: 8080
+    path: /mcp
+    arguments:
+      - "--config"
+      - "/etc/openshift-mcp/config.toml"
+    storage:
+      - path: /etc/openshift-mcp
+        source:
+          type: ConfigMap
+          configMap:
+            name: openshift-mcp-server-config
+  runtime:
+    replicas: 1
+    security:
+      serviceAccountName: openshift-mcp-server
+    health:
+      readinessProbe:
+        tcpSocket:
+          port: 8080

@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: download-qwen3-8-27b-nvfp4
+  namespace: llm
+  labels:
+    app: model-downloader
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: model-downloader
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: downloader
+          image: registry.redhat.io/ubi9/python-312:latest
+          env:
+            - name: HF_HOME
+              value: /tmp/hf-cache
+            - name: MODEL_REPO_ID
+              value: RedHatAI/Qwen3.8-27B-NVFP4
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              pip install --no-cache-dir -q huggingface_hub
+              python3 -c '
+              import os
+              from huggingface_hub import snapshot_download
+              snapshot_download(repo_id=os.environ["MODEL_REPO_ID"], local_dir="/mnt/models/Qwen3.8-27B-NVFP4", max_workers=8)
+              '
+              du -sh /mnt/models/Qwen3.8-27B-NVFP4
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "4"
+              memory: 6Gi
+          volumeMounts:
+            - name: model-vol
+              mountPath: /mnt/models
+      volumes:
+        - name: model-vol
+          persistentVolumeClaim:
+            claimName: qwen3-8-27b-nvfp4-pvc

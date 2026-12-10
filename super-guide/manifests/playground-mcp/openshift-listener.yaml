@@ -1,0 +1,19 @@
+# Apply using server-side apply with --field-manager=llm-playground-mcp.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mcp-gateway
+  namespace: gateway-system
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: llm-openshift-upstream
+      hostname: openshift-tools.mcp.local
+      protocol: HTTP
+      port: 8001
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm

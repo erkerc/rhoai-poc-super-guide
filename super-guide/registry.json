@@ -1,0 +1,429 @@
+{
+  "schemaVersion": "1.0",
+  "title": "Red Hat AI Enterprise PoC",
+  "subtitle": "Choose a track or open a module to build your OpenShift AI proof of concept.",
+  "platformBaseline": {
+    "ocp": "4.22",
+    "rhoai": "3.5.4",
+    "rhcl": "1.5.0",
+    "coo": "1.5.5",
+    "loki": "6.7.0",
+    "otel": "0.158.0"
+  },
+  "tracks": [
+    {
+      "id": "all",
+      "name": "All Capabilities (Full E2E PoC)",
+      "duration": "~5 hrs",
+      "summary": "Install operators, then run all seven PoC modules.",
+      "modules": [
+        "operators",
+        "gpu",
+        "maas",
+        "mcp",
+        "agents",
+        "mlflow",
+        "evalhub",
+        "workbenches"
+      ]
+    },
+    {
+      "id": "governed-serving",
+      "name": "Governed Model Serving",
+      "duration": "~2 hrs",
+      "summary": "Serve a model through MaaS and measure latency.",
+      "modules": [
+        "gpu",
+        "maas",
+        "mlflow",
+        "evalhub"
+      ]
+    },
+    {
+      "id": "agentic-ai",
+      "name": "Enterprise Agentic AI",
+      "duration": "~2.5 hrs",
+      "summary": "Connect a Playground agent to a model and MCP tools.",
+      "modules": [
+        "maas",
+        "mcp",
+        "agents",
+        "mlflow"
+      ]
+    },
+    {
+      "id": "mlops-dev",
+      "name": "Data Science & MLOps Lifecycle",
+      "duration": "~2 hrs",
+      "summary": "Track experiments and compare models from a workbench.",
+      "modules": [
+        "workbenches",
+        "gpu",
+        "mlflow",
+        "evalhub"
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "id": "operators",
+      "order": 0,
+      "code": "00",
+      "title": "Platform & Operators Setup (CLI / YAML)",
+      "shortTitle": "Operators (CLI)",
+      "category": "Foundation",
+      "href": "guides/platform-operators-runbook.html",
+      "icon": "ICO_COMP_OPERATOR",
+      "badgeType": "sku",
+      "status": "Live-tested (OCP 4.22.22)",
+      "statusClass": "v",
+      "duration": "15–25 min",
+      "summary": "Direct oc commands & Console YAML for RHOAI 3.5, RHCL, optional GPU, and Dashboard UI.",
+      "capabilities": [
+        "Pure oc CLI & YAML",
+        "Channel Selector",
+        "RHCL Plugin & UI Flags",
+        "Dependency Checks"
+      ],
+      "prerequisites": [
+        "OpenShift 4.22",
+        "cluster-admin",
+        "oc CLI or Web Console"
+      ],
+      "storageKey": "rh_ai_poc_v1_operators",
+      "totalSteps": 7,
+      "preservedOriginal": false,
+      "legacySources": [
+        "Direct CLI & OpenShift Console (+ Import YAML) runbook — zero wrapper scripts"
+      ],
+      "validationFinding": "All 10 operators, 5 RHCL 1.5 controllers, Kuadrant Console Plugin, 28 OdhDashboardConfig flags, CephFS RWX, and L40S ClusterPolicy verified live on OCP 4.22.22."
+    },
+    {
+      "id": "gitops",
+      "order": 0.5,
+      "code": "G0",
+      "title": "GitOps & Kustomize Automation Guide",
+      "shortTitle": "GitOps Repo",
+      "category": "Foundation",
+      "href": "guides/gitops-kustomize-runbook.html",
+      "icon": "ICO_COMP_PLUGIN",
+      "badgeType": "comp",
+      "status": "Live-tested (3 overlays · 7 modules)",
+      "statusClass": "v",
+      "duration": "15–30 min",
+      "summary": "Kustomize overlays, versions.env, all 7 PoC submodules, and Argo CD sync waves.",
+      "capabilities": [
+        "Kustomize Overlays",
+        "All 7 Submodules",
+        "Idempotent Scripts",
+        "Argo CD Sync Waves"
+      ],
+      "prerequisites": [
+        "OpenShift 4.22",
+        "oc & kustomize",
+        "gitops/"
+      ],
+      "storageKey": "rh_ai_poc_v1_gitops",
+      "totalSteps": 12,
+      "preservedOriginal": false,
+      "legacySources": [
+        "gitops/ (standalone copy also saved at gitops/gitops-guide.html)"
+      ],
+      "validationFinding": "All 10 Kustomize packages pass kustomize build; apply-idempotent.sh + verify-deps.sh passed 0 FAIL / 0 WARN on OCP 4.22.22; all 7 submodules verified live."
+    },
+    {
+      "id": "maas",
+      "order": 1,
+      "code": "01",
+      "title": "Models-as-a-Service (MaaS)",
+      "shortTitle": "MaaS Gateway",
+      "category": "Serving",
+      "href": "maas-guide/maas-poc-runbook.html",
+      "icon": "ICO_RH_AI",
+      "badgeType": "sku",
+      "status": "Live inference passed",
+      "statusClass": "v",
+      "duration": "45\u201360 min",
+      "summary": "Publish a model, issue a subscription key, and monitor usage.",
+      "capabilities": [
+        "API Keys & Tiers",
+        "Token Rate Limits",
+        "Kuadrant / Envoy",
+        "Loki + Perses Logs"
+      ],
+      "prerequisites": [
+        "OpenShift 4.22",
+        "RHOAI 3.5.4",
+        "RHCL 1.5.0",
+        "COO 1.5.5"
+      ],
+      "storageKey": "maas_poc_runbook_v3",
+      "totalSteps": 11,
+      "preservedOriginal": true,
+      "legacySources": [
+        "deliverables/maas-guide/maas-poc-runbook.html (kept intact as canonical MaaS module)"
+      ],
+      "validationFinding": "Both the simulator and Qwen returned an authenticated chat completion. Revoking each test key blocked its next request. The external-provider examples and the premium subscription failed strict validation."
+    },
+    {
+      "id": "gpu",
+      "order": 2,
+      "code": "02",
+      "title": "GPU Management & Serving",
+      "shortTitle": "GPU & llm-d",
+      "category": "Infrastructure",
+      "href": "guides/gpu-management-runbook.html",
+      "icon": "ICO_STD_GPU",
+      "badgeType": "comp",
+      "status": "Qwen automatic tool calling passed",
+      "statusClass": "v",
+      "duration": "35\u201350 min",
+      "summary": "Stage model weights and serve Qwen on an L40S GPU.",
+      "capabilities": [
+        "HardwareProfiles",
+        "RWX Model Cache",
+        "Kueue Quotas",
+        "llm-d Routing"
+      ],
+      "prerequisites": [
+        "NFD Operator",
+        "NVIDIA GPU Operator",
+        "RWX StorageClass"
+      ],
+      "storageKey": "rh_ai_poc_v1_gpu",
+      "totalSteps": 8,
+      "preservedOriginal": false,
+      "legacySources": [
+        "deliverables/gpu-node-isolation/",
+        "deliverables/kueue-rhoai-3.5.2/guide.html",
+        "deliverables/fakegpu-kueue-interactive-guide.html",
+        "deliverables/llm-d-topology-guide/llmd-topology-routing-guide.html"
+      ],
+      "validationFinding": "On the single L40S, Qwen3.8 returned structured poc_status calls with empty JSON arguments and finish_reason=tool_calls for two ordinary requests and one streaming request. The shipped XML template matched vLLM 0.24.0+rhaiv.16 with qwen3_coder. The HA example passed strict admission only.",
+      "clusterFiles": [
+        "qwen38-single-gpu.yaml",
+        "qwen38-ha.yaml"
+      ],
+      "clusterCommands": "oc -n llm get llminferenceservice qwen3-8-27b-nvfp4\noc -n llm get deploy qwen3-8-27b-nvfp4-kserve\noc -n llm get pod -l app.kubernetes.io/name=qwen3-8-27b-nvfp4\n# Existing one-GPU installations need a maintenance window for a restart.\n# Check for other customizations before applying the full example.\n# On a fresh single-GPU deployment after staging the weights:\n# oc apply -f manifests/qwen38-single-gpu.yaml\noc -n llm get llminferenceservice qwen3-8-27b-nvfp4 -o json | jq -r '.spec.template.containers[] | .env[]? | select(.name==\"VLLM_ADDITIONAL_ARGS\") | .value'\n# Existing NVFP4 instance: compare before applying. Keep any cluster-specific settings.\noc diff -f manifests/qwen38-single-gpu.yaml\n# For this configuration the serving env includes:\n# --enable-prefix-caching --enable-auto-tool-choice --tool-call-parser=qwen3_coder --reasoning-parser=qwen3\n# Follow the Agent Management cluster check for a structured chat call and a complete tool turn.\n\n# On a matching installation, after reviewing the diff:\noc apply -f manifests/qwen38-single-gpu.yaml\n# If the replacement is Pending for Insufficient nvidia.com/gpu while the old replica\n# holds the only GPU, use a maintenance window for this workload. Save its current strategy.\nDEPLOY=qwen3-8-27b-nvfp4-kserve\nORIG=$(oc -n llm get deploy \"$DEPLOY\" -o json | jq -c '{spec:{strategy:.spec.strategy}}')\n# The next patch briefly stops Qwen to release its GPU. Use it only for that scheduling condition.\noc -n llm patch deploy \"$DEPLOY\" --type=merge -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":0,\"maxUnavailable\":1}}}}'\noc -n llm rollout status deploy/\"$DEPLOY\" --timeout=12m\noc -n llm patch deploy \"$DEPLOY\" --type=merge -p \"$ORIG\"\noc -n llm get llminferenceservice qwen3-8-27b-nvfp4\n",
+      "consoleLinks": {
+        "Qwen": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/llm/deployments/qwen3-8-27b-nvfp4-kserve"
+      }
+    },
+    {
+      "id": "mcp",
+      "order": 3,
+      "code": "03",
+      "title": "MCP Management",
+      "shortTitle": "MCP Gateway",
+      "category": "Agents & Tools",
+      "href": "guides/mcp-management-runbook.html",
+      "icon": "ICO_RH_CONNECTIVITY_LINK",
+      "badgeType": "sku",
+      "status": "OGX gateway tool invocation verified",
+      "statusClass": "v",
+      "duration": "40\u201355 min",
+      "summary": "Register an MCP server and call its tools through the gateway.",
+      "capabilities": [
+        "MCP Gateway",
+        "MCP Lifecycle",
+        "MCP Catalog",
+        "Virtual Servers"
+      ],
+      "prerequisites": [
+        "RHOAI 3.5",
+        "RHCL / Kuadrant",
+        "Gateway API"
+      ],
+      "storageKey": "rh_ai_poc_v1_mcp",
+      "totalSteps": 9,
+      "preservedOriginal": false,
+      "legacySources": [
+        "deliverables/mcp-guide/index.html",
+        "deliverables/project-navigator-rhoai-mcp-runbook.html"
+      ],
+      "validationFinding": "The gateway rejected anonymous initialization with HTTP 401. OGX authenticated as the scoped PoC client, discovered only poc_status through the poc-tools virtual server and invoked it. The gateway access log and broker audit shared the request ID for a successful call to mcp-test/poc-status.",
+      "clusterFiles": [
+        "00-projects.yaml",
+        "07-mcp-server.yaml",
+        "08-mcp-gateway.yaml",
+        "09-mcp-authorino-tls.yaml",
+        "11-ogx-poc-status.json"
+      ],
+      "clusterCommands": "oc apply -f manifests/00-projects.yaml\noc patch datasciencecluster.v2 default-dsc --type=merge -p '{\"spec\":{\"components\":{\"mcplifecycleoperator\":{\"managementState\":\"Managed\"}}}}'\noc patch odhdashboardconfig odh-dashboard-config -n redhat-ods-applications --type=merge -p '{\"spec\":{\"dashboardConfig\":{\"mcpCatalog\":true}}}'\noc wait --for=condition=Established crd/mcpservers.mcp.x-k8s.io --timeout=5m\noc -n openshift-operators get deploy mcp-gateway-controller\noc apply -f manifests/08-mcp-gateway.yaml -f manifests/07-mcp-server.yaml\noc -n mcp-test get mcpserver,pod,svc,mcpsr\noc -n mcp-system get mcpgatewayextension,mcpvirtualserver,deploy\noc -n gateway-system get gateway,authpolicy\noc apply -f manifests/09-mcp-authorino-tls.yaml\noc -n mcp-test wait --for=condition=Ready mcpserverregistration/poc-status --timeout=10m\n# Terminal 1\noc -n gateway-system port-forward svc/mcp-gateway-openshift-default 18993:8001\n# Terminal 2\nexport POC_MCP_TOKEN=$(oc -n my-agent-project create token poc-client --audience=poc-mcp-gateway --duration=10m)\npython3 scripts/check_mcp.py\nunset POC_MCP_TOKEN\n# End-to-end check with the deployed Qwen, OGX and MCP modules ready.\n# Terminal 1: start this forward if one is not already running.\noc -n my-agent-project port-forward svc/agent-ogx-server-service 18321:8321\n# Terminal 2: from rhoai-poc-super-guide, run the native Responses API test.\npython3 scripts/check_ogx_mcp.py\n# Expected: structuredAutoCall.name=poc_status, responseStatus=completed,\n# toolResult=\"PoC tool online\" and a matching gatewayAuditRequestId.\n# The check mints a 10-minute poc-client token for audience poc-mcp-gateway.\n# It supplies the raw token in the MCP tool's authorization field at request time.\n# The internal service DNS address and Host header select the PoC gateway listener.\n# The virtual-server header, allowed_tools and require_approval apply to this single read-only tool.\n# The caller needs permission to create this service-account token, port-forward OGX,\n# and read the gateway proxy and broker logs for the audit check.",
+      "consoleLinks": {
+        "MCP gateway": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/mcp-system/deployments/mcp-gateway",
+        "Status tool": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/mcp-test/deployments/poc-status"
+      },
+      "verificationScript": "check_ogx_mcp.py"
+    },
+    {
+      "id": "agents",
+      "order": 4,
+      "code": "04",
+      "title": "Agent Management & Guardrails",
+      "shortTitle": "Agents & Safety",
+      "category": "Agents & Tools",
+      "href": "guides/agent-management-runbook.html",
+      "icon": "ICO_COMP_ORCHESTRATOR",
+      "badgeType": "comp",
+      "status": "OGX called poc_status through the gateway",
+      "statusClass": "tp",
+      "duration": "40\u201355 min",
+      "summary": "Run a Playground agent with Qwen and two mortgage tools.",
+      "capabilities": [
+        "GenAI Playground",
+        "Llama Stack / OGX",
+        "FMS & NeMo Rails",
+        "Sandboxed Agents"
+      ],
+      "prerequisites": [
+        "MaaS Endpoint",
+        "MCP Gateway (optional)",
+        "TrustyAI Operator"
+      ],
+      "storageKey": "rh_ai_poc_v1_agents",
+      "totalSteps": 7,
+      "preservedOriginal": false,
+      "legacySources": [
+        "deliverables/openshell-rhoai-3.5-guide.html",
+        "deliverables/nemo-guardrails-guide.html",
+        "deliverables/nemo-qwen3-maas-quickstart/guide.html"
+      ],
+      "validationFinding": "With tool_choice=auto, Qwen selected poc_status. OGX executed the remote MCP tool, received \u201cPoC tool online\u201d and returned that text in its completed response. The gateway recorded the same call under the dedicated PoC client identity. Separate NeMo checks allowed a benign prompt and blocked a synthetic email.",
+      "clusterFiles": [
+        "00-projects.yaml",
+        "01-storage.yaml",
+        "04-nemo.yaml",
+        "05-ogx.yaml.in",
+        "11-ogx-poc-status.json"
+      ],
+      "clusterCommands": "oc apply -f manifests/00-projects.yaml\npython3 scripts/prepare_poc_credentials.py\noc apply -f manifests/01-storage.yaml\noc -n my-agent-project rollout status deploy/poc-ogx-db\nexport POC_MAAS_HOST=$(oc -n openshift-ingress get route maas-gateway-route -o jsonpath='{.spec.host}')\nenvsubst < manifests/05-ogx.yaml.in | oc apply -f -\noc apply -f manifests/04-nemo.yaml\noc -n my-agent-project rollout status deploy/agent-ogx-server\noc -n guardrails-demo rollout status deploy/nemo-quickstart\n# The OGX service is internal. Query /v1/models first and use the\n# provider-qualified ID returned there when calling /v1/responses.\n# Run the next two commands in separate terminals.\noc -n my-agent-project port-forward svc/agent-ogx-server-service 18321:8321\nOGX_MODEL=$(curl -fsS http://127.0.0.1:18321/v1/models | jq -er '.data[] | select(.id|contains(\"Qwen3.8\")) | .id' | head -1)\njq -n --arg id \"$OGX_MODEL\" '{model:$id,input:\"What is two plus three?\",stream:false}' | curl -fsS -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:18321/v1/responses | jq '{status,output}'\nNEMO=$(oc -n guardrails-demo get route nemo-quickstart -o jsonpath='{.spec.host}')\nfor prompt in \"What is the capital of France?\" \"My email is alice@example.com.\"; do\n  jq -n --arg t \"$prompt\" '{model:\"test\",messages:[{role:\"user\",content:$t}]}' | curl -fsS -H \"Authorization: Bearer $(oc whoami -t)\" -H \"Content-Type: application/json\" --data-binary @- \"https://$NEMO/v1/guardrail/checks\" | jq .\ndone\n# Both checks return HTTP 200. Compare the guardrail decisions in the bodies.\n# After the 24-hour keys expire, run: python3 scripts/prepare_poc_credentials.py --renew-maas-keys\n# Confirm OGX has reloaded its Secret before reusing that deployment.\n# End-to-end check with the deployed Qwen, OGX and MCP modules ready.\n# Terminal 1: start this forward if one is not already running.\noc -n my-agent-project port-forward svc/agent-ogx-server-service 18321:8321\n# Terminal 2: from rhoai-poc-super-guide, run the native Responses API test.\npython3 scripts/check_ogx_mcp.py\n# Expected: structuredAutoCall.name=poc_status, responseStatus=completed,\n# toolResult=\"PoC tool online\" and a matching gatewayAuditRequestId.\n# The check mints a 10-minute poc-client token for audience poc-mcp-gateway.\n# It supplies the raw token in the MCP tool's authorization field at request time.\n# The internal service DNS address and Host header select the PoC gateway listener.\n# The virtual-server header, allowed_tools and require_approval apply to this single read-only tool.\n# The caller needs permission to create this service-account token, port-forward OGX,\n# and read the gateway proxy and broker logs for the audit check.",
+      "consoleLinks": {
+        "OGX": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/my-agent-project/deployments/agent-ogx-server",
+        "NeMo": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/guardrails-demo/deployments/nemo-quickstart"
+      },
+      "verificationScript": "check_ogx_mcp.py"
+    },
+    {
+      "id": "mlflow",
+      "order": 5,
+      "code": "05",
+      "title": "MLflow & Model Registry",
+      "shortTitle": "MLflow & Registry",
+      "category": "MLOps & Governance",
+      "href": "guides/mlflow-runbook.html",
+      "icon": "ICO_STD_AI_EXP",
+      "badgeType": "comp",
+      "status": "Tracking, artifacts and model version passed",
+      "statusClass": "tp",
+      "duration": "30\u201345 min",
+      "summary": "Log experiments, trace model calls, and register a model version.",
+      "capabilities": [
+        "MLflow 3.14",
+        "GenAI Tracing",
+        "Model Registry",
+        "Model Catalog"
+      ],
+      "prerequisites": [
+        "RHOAI 3.5",
+        "PostgreSQL + S3",
+        "MaaS API Key"
+      ],
+      "storageKey": "rh_ai_poc_v1_mlflow",
+      "totalSteps": 7,
+      "preservedOriginal": false,
+      "legacySources": [
+        "deliverables/model-catalog-registry-production-guide.html"
+      ],
+      "validationFinding": "The single-replica MLflow server persists metadata on a PVC and proxies artifacts to a dedicated NooBaa bucket. A tracking run wrote and retrieved identical artifact JSON. A separate Model Registry backed by PostgreSQL stored the Qwen model. Model version nvfp4-super-guide (ID 2) was created and read back under Qwen38-PoC (ID 1). Include registeredModelId in the version request body.",
+      "clusterFiles": [
+        "00-projects.yaml",
+        "01-storage.yaml",
+        "02-mlflow.yaml.in",
+        "03-model-registry.yaml"
+      ],
+      "clusterCommands": "oc apply -f manifests/00-projects.yaml\npython3 scripts/prepare_poc_credentials.py\noc apply -f manifests/01-storage.yaml\noc -n redhat-ods-applications wait --for=jsonpath='{.status.phase}'=Bound obc/super-guide-mlflow --timeout=5m\nexport POC_BUCKET=$(oc -n redhat-ods-applications get cm super-guide-mlflow -o jsonpath='{.data.BUCKET_NAME}')\nexport POC_S3_HOST=$(oc -n openshift-storage get route s3 -o jsonpath='{.spec.host}')\nenvsubst < manifests/02-mlflow.yaml.in | oc apply -f -\noc -n rhoai-model-registries rollout status deploy/poc-registry-db\noc apply -f manifests/03-model-registry.yaml\noc -n redhat-ods-applications rollout status deploy/mlflow --timeout=10m\noc -n rhoai-model-registries rollout status deploy/poc-registry\n# The API needs X-MLFLOW-WORKSPACE: llm-eval on tracking and artifact requests.\n# The registry database is project-local with ingress restricted to that project.\n# For production, use a TLS-verified external database.\nREGISTRY=$(oc -n rhoai-model-registries get route poc-registry-https -o jsonpath='{.spec.host}')\ncurl -fsS -H \"Authorization: Bearer $(oc whoami -t)\" \"https://$REGISTRY/api/model_registry/v1alpha3/registered_models/1/versions\" | jq '.items[] | {id,name,registeredModelId}'\n# On a fresh registry, substitute the ID returned when you create the registered model.",
+      "consoleLinks": {
+        "MLflow": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/redhat-ods-applications/deployments/mlflow",
+        "Model Registry": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/rhoai-model-registries/deployments/poc-registry"
+      }
+    },
+    {
+      "id": "evalhub",
+      "order": 6,
+      "code": "06",
+      "title": "EvalHub & Benchmarking",
+      "shortTitle": "EvalHub & SLOs",
+      "category": "MLOps & Governance",
+      "href": "guides/evalhub-runbook.html",
+      "icon": "ICO_STD_SCALES",
+      "badgeType": "comp",
+      "status": "GuideLLM benchmark completed",
+      "statusClass": "v",
+      "duration": "30\u201345 min",
+      "summary": "Run an evaluation and measure model latency with GuideLLM.",
+      "capabilities": [
+        "EvalHub v0.3",
+        "LMEval & Garak",
+        "GuideLLM SLOs",
+        "Release Gates"
+      ],
+      "prerequisites": [
+        "TrustyAI Operator",
+        "MLflow Experiment",
+        "MaaS Endpoint"
+      ],
+      "storageKey": "rh_ai_poc_v1_evalhub",
+      "totalSteps": 8,
+      "preservedOriginal": false,
+      "legacySources": [
+        "deliverables/guidellm-benchmark/guidellm-benchmark-guide.html"
+      ],
+      "validationFinding": "GuideLLM completed eight requests at concurrency one. EvalHub reported 0.573 requests/s and 10.34 output tokens/s. Its zero TTFT and ITL values do not establish streaming latency. MLflow stored evaluation-card.json with this job ID and throughput. The run had no scalar metrics in its tracking view. The EvalHub PoC uses in-memory SQLite.",
+      "clusterFiles": [
+        "00-projects.yaml",
+        "06-evalhub.yaml.in",
+        "10-qwen-guidellm.json.in"
+      ],
+      "clusterCommands": "oc -n redhat-ods-applications rollout status deploy/mlflow --timeout=10m\noc apply -f manifests/00-projects.yaml\npython3 scripts/prepare_poc_credentials.py\nexport POC_AI_HOST=$(oc -n openshift-ingress get route data-science-gateway -o jsonpath='{.spec.host}')\nenvsubst < manifests/06-evalhub.yaml.in | oc apply -f -\noc -n evalhub rollout status deploy/evalhub --timeout=5m\noc -n evalhub get evalhub evalhub\noc -n llm-eval get jobs,pods\n# Read results from the EvalHub REST API using X-Tenant: llm-eval.\n# The PoC key is stored under api-key in llm-eval/poc-qwen-key.\nexport POC_MAAS_HOST=$(oc -n openshift-ingress get route maas-gateway-route -o jsonpath='{.spec.host}')\nEVAL_URL=\"https://$(oc -n evalhub get route evalhub -o jsonpath='{.spec.host}')\"\noc -n evalhub logs deploy/evalhub -c evalhub | grep 'MLflow workspace support probed'\n# Expect workspaces_enabled=true. Replace an ephemeral pod only after archiving existing results.\nJOB_ID=$(envsubst < manifests/10-qwen-guidellm.json.in | curl -fsS -H \"Authorization: Bearer $(oc whoami -t)\" -H \"X-Tenant: llm-eval\" -H \"Content-Type: application/json\" --data-binary @- \"$EVAL_URL/api/v1/evaluations/jobs\" | jq -er '.resource.id')\n# Repeat until status.state is completed or failed. Save the completed response before restarting EvalHub.\ncurl -fsS -H \"Authorization: Bearer $(oc whoami -t)\" -H \"X-Tenant: llm-eval\" \"$EVAL_URL/api/v1/evaluations/jobs/$JOB_ID\" | jq '{status,results}' \n# Find the run for this job in the llm-eval workspace of MLflow.\n# Open its Artifacts tab and download evaluation-card.json. The card includes the job ID and results.\n# After the 24-hour keys expire, run: python3 scripts/prepare_poc_credentials.py --renew-maas-keys\n# Confirm OGX has reloaded its Secret before reusing that deployment.",
+      "consoleLinks": {
+        "EvalHub": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/evalhub/deployments/evalhub",
+        "Completed Job": "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/llm-eval/jobs/f119c592-e5d0-4acd-9644-5c-01235e97-8c96-4860-a8ec-4fe8b66d1ad5"
+      }
+    },
+    {
+      "id": "workbenches",
+      "order": 7,
+      "code": "07",
+      "title": "Workbenches & Data Science IDEs",
+      "shortTitle": "Workbenches",
+      "category": "Developer UX",
+      "href": "guides/workbenches-runbook.html",
+      "icon": "ICO_STD_DEVELOPER",
+      "badgeType": "comp",
+      "status": "Launch prerequisites missing",
+      "statusClass": "tp",
+      "duration": "30\u201340 min",
+      "summary": "Launch a workbench with persistent storage and connect it to your model.",
+      "capabilities": [
+        "Jupyter / VSCode",
+        "Custom Images",
+        "Trusted CA Certs",
+        "Project Storage"
+      ],
+      "prerequisites": [
+        "RHOAI 3.5 Dashboard",
+        "HardwareProfile",
+        "RWX/RWO Storage"
+      ],
+      "storageKey": "rh_ai_poc_v1_workbenches",
+      "totalSteps": 7,
+      "preservedOriginal": false,
+      "legacySources": [
+        "deliverables/dashboard-troubleshooting.html",
+        "deliverables/workshop-user-portal/"
+      ],
+      "validationFinding": "The notebook controller is ready. The demo project was absent, and a retry in an existing project failed the connection webhook. The image-import example also needs a real registry organization. IDE launch, CA injection and SDK access remain unverified."
+    }
+  ]
+}

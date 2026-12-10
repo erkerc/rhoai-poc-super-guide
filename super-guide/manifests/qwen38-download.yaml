@@ -1,0 +1,60 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: download-qwen38-27b-nvfp4
+  namespace: llm
+  labels:
+    app: hf-model-sync
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: hf-downloader
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          env:
+            - name: MODEL_ID
+              value: "RedHatAI/Qwen3.8-27B-NVFP4"
+            - name: TARGET_DIR
+              value: "/models/Qwen3.8-27B-NVFP4"
+            - name: HF_HUB_ENABLE_HF_TRANSFER
+              value: "1"
+              # Optional: mount Secret hf-token for gated repositories
+              # - name: HF_TOKEN
+              #   valueFrom:
+              #     secretKeyRef:
+              #       name: hf-token
+              #       key: token
+          command:
+            - "/bin/bash"
+            - "-c"
+          args:
+            - |
+              set -euo pipefail
+              pip install --no-cache-dir -q huggingface_hub hf_transfer
+              python3 -c '
+              import os
+              from huggingface_hub import snapshot_download
+              snapshot_download(
+                  repo_id=os.environ["MODEL_ID"],
+                  local_dir=os.environ["TARGET_DIR"],
+                  local_dir_use_symlinks=False,
+              )
+              print("Download complete:", os.environ["TARGET_DIR"])
+              '
+              ls -lh "${TARGET_DIR}"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 4Gi
+            limits:
+              cpu: "4"
+              memory: 8Gi
+          volumeMounts:
+            - name: model-cache
+              mountPath: /models
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: qwen3-8-27b-nvfp4-pvc

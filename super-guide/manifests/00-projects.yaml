@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: my-agent-project
+  labels:
+    opendatahub.io/dashboard: 'true'
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: guardrails-demo
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: evalhub
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llm-eval
+  labels:
+    evalhub.trustyai.opendatahub.io/tenant: ''
+    opendatahub.io/dashboard: 'true'
+    opendatahub.io/generated-namespace: 'true'
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp-system
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp-test
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway-system

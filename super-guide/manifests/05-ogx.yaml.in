@@ -1,0 +1,43 @@
+# The OGX Responses caller supplies the remote MCP tool and scoped credential at request time.
+# See 11-ogx-poc-status.json and scripts/check_ogx_mcp.py.
+apiVersion: ogx.io/v1beta1
+kind: OGXServer
+metadata:
+  name: agent-ogx-server
+  namespace: my-agent-project
+spec:
+  distribution:
+    name: rh-dev
+  workload:
+    replicas: 1
+    storage:
+      size: 10Gi
+    overrides:
+      env:
+        - name: INFERENCE_MODEL
+          value: publishers/llm/models/RedHatAI/Qwen3.8-27B-NVFP4
+        - name: VLLM_URL
+          value: https://${POC_MAAS_HOST}/v1
+        - name: VLLM_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: poc-qwen-key
+              key: api-key
+        - name: VLLM_TLS_VERIFY
+          value: 'true'
+        - name: POSTGRES_HOST
+          value: poc-ogx-db.my-agent-project.svc.cluster.local
+        - name: POSTGRES_PORT
+          value: '5432'
+        - name: POSTGRES_DB
+          value: ogx
+        - name: POSTGRES_USER
+          value: ogx
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: poc-ogx-db-credentials
+              key: password
+  network:
+    externalAccess:
+      enabled: false

@@ -1,0 +1,20 @@
+apiVersion: trustyai.opendatahub.io/v1
+kind: EvalHub
+metadata:
+  name: evalhub
+  namespace: evalhub
+spec:
+  replicas: 1
+  database:
+    type: sqlite
+  providers:
+    - lm-evaluation-harness
+    - guidellm
+    - garak
+  collections:
+    - safety-and-fairness-v1
+  env:
+    - name: MLFLOW_TRACKING_URI
+      value: https://${POC_AI_HOST}/mlflow
+    - name: MLFLOW_CA_CERT_PATH
+      value: /etc/pki/tls/certs/ca-bundle.crt

@@ -1,0 +1,17 @@
+{
+  "model": "maas-vllm-inference-1/publishers/llm/models/RedHatAI/Qwen3.8-27B-NVFP4",
+  "instructions": "You assist Maria, the underwriter at fictional Fed Aura Capital. Call loan scoring and compliance once each. Then give Maria a four-line handoff: loan amount, score and risk tier; recommendation; the two document checks with details from the tools; final decision owner. Be concise.",
+  "input": "Maria: Review synthetic VA mortgage application #3730. /no_think",
+  "tools": [{
+    "type": "mcp",
+    "server_label": "fed_aura",
+    "server_url": "http://mcp-gateway-openshift-default.gateway-system.svc:8001/mcp",
+    "headers": {"Host": "mcp.example.com", "X-Mcp-Virtualserver": "mcp-system/mortgage-3730"},
+    "allowed_tools": ["mortgage_loan_scoring", "mortgage_compliance"],
+    "require_approval": "never"
+  }],
+  "tool_choice": "auto",
+  "temperature": 0,
+  "stream": false,
+  "store": false
+}

@@ -1,0 +1,119 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mortgage-tools
+  namespace: llm
+spec:
+  podSelector:
+    matchLabels:
+      app: mortgage-tools
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: mcp-gateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mcp-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mcp-gateway
+      ports:
+        - port: 9090
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mortgage-sandbox-to-ogx
+  namespace: llm
+spec:
+  podSelector:
+    matchLabels:
+      app: agent-sandbox
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ogx
+              app.kubernetes.io/instance: lsd-genai-playground
+      ports:
+        - port: 8321
+          protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mortgage-tools
+  namespace: llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mortgage-tools
+  template:
+    metadata:
+      labels:
+        app: mortgage-tools
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tools
+          image: registry.access.redhat.com/ubi9/python-311@sha256:7b6cb58d3ff034df7b300800bd89a469d9bd2f739d43250d76b9c9e805307ab5
+          command:
+            - python3
+            - -B
+            - /demo/server.py
+          ports:
+            - name: mcp
+              containerPort: 9090
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: mcp
+          volumeMounts:
+            - name: demo
+              mountPath: /demo
+              readOnly: true
+      volumes:
+        - name: demo
+          configMap:
+            name: mortgage-tool-source
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mortgage-tools
+  namespace: llm
+spec:
+  selector:
+    app: mortgage-tools
+  ports:
+    - name: mcp
+      port: 9090
+      targetPort: mcp

@@ -1,0 +1,41 @@
+# Default RHOAI 3.5.4 Dashboard UI feature flags (enabled by default; overridable via
+# DASHBOARD_CONFIG_OVERRIDE in versions.env or a Kustomize strategic/merge patch).
+apiVersion: opendatahub.io/v1alpha
+kind: OdhDashboardConfig
+metadata:
+  name: odh-dashboard-config
+  namespace: redhat-ods-applications
+spec:
+  dashboardConfig:
+    observabilityDashboard: true
+    externalVectorStores: true
+    vLLMDeploymentOnMaaS: true
+    llmdTemplates: true
+    llmGatewayField: true
+    aiAssetCustomEndpoints: true
+    disableLMEval: false
+    promptManagement: true
+    autorag: true
+    deploymentWizardYAMLViewer: true
+    genAiTracing: true
+    agentConfigManagement: true
+    projectRBAC: true
+    agentsCatalog: true
+    toolCalling: true
+    agentOps: true
+    genAiStudio: true
+    automl: true
+    trainingJobs: true
+    connectionTest: true
+    externalModels: true
+    mcpRegistry: true
+    globalProjectPrompts: true
+    roleManagement: true
+    modelAsService: true
+    guardrails: true
+    mcpCatalog: true
+    disableTracking: false
+  genAiStudioConfig:
+    aiAssetCustomEndpoints:
+      clusterDomains: []
+      externalProviders: true

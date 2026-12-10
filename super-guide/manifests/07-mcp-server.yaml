@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: poc-status-tool
+  namespace: mcp-test
+data:
+  server.py: |
+    import json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    TOOL = {"name": "status", "description": "Report whether the demonstration tool is online.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}}
+
+    class Handler(BaseHTTPRequestHandler):
+        def reply(self, status, body=None):
+            data = json.dumps(body).encode() if body is not None else b""
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self.reply(200 if self.path == "/health" else 405)
+
+        def do_POST(self):
+            if self.path.split("?")[0] != "/mcp":
+                return self.reply(404)
+            try:
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 < size <= 65536:
+                    return self.reply(413)
+                msg = json.loads(self.rfile.read(size))
+                method = msg["method"]
+            except (KeyError, TypeError, ValueError):
+                return self.reply(400)
+            if "id" not in msg:
+                return self.reply(202)
+            reply = {"jsonrpc": "2.0", "id": msg["id"]}
+            if method == "initialize":
+                reply["result"] = {"protocolVersion": "2025-03-26", "capabilities": {"tools": {}},
+                                   "serverInfo": {"name": "poc-status", "version": "1.0"}}
+            elif method == "tools/list":
+                reply["result"] = {"tools": [TOOL]}
+            elif method == "tools/call" and msg.get("params", {}).get("name") == "status":
+                reply["result"] = {"content": [{"type": "text", "text": "PoC tool online"}]}
+            elif method == "ping":
+                reply["result"] = {}
+            else:
+                reply["error"] = {"code": -32601, "message": "Method or tool unavailable"}
+            self.reply(200, reply)
+
+    ThreadingHTTPServer(("0.0.0.0", 9090), Handler).serve_forever()
+---
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: poc-status
+  namespace: mcp-test
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: registry.access.redhat.com/ubi9/python-311:latest
+  config:
+    port: 9090
+    path: /mcp
+    arguments:
+      - python3
+      - /opt/poc/server.py
+    storage:
+      - path: /opt/poc
+        source:
+          type: ConfigMap
+          configMap:
+            name: poc-status-tool
+  mcp:
+    stateless: true
+  runtime:
+    health:
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 9090

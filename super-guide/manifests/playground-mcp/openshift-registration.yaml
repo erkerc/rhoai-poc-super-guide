@@ -1,0 +1,43 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: playground-openshift
+  namespace: llm
+  labels:
+    mcp-server: "true"
+spec:
+  parentRefs:
+    - name: mcp-gateway
+      namespace: gateway-system
+      sectionName: llm-openshift-upstream
+  hostnames:
+    - openshift-tools.mcp.local
+  rules:
+    - backendRefs:
+        - name: openshift-mcp-server
+          port: 8080
+---
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPServerRegistration
+metadata:
+  name: playground-openshift
+  namespace: llm
+spec:
+  prefix: ocp_
+  hint: List pods in the llm project using read-only OpenShift access.
+  path: /mcp
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: playground-openshift
+    namespace: llm
+---
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPVirtualServer
+metadata:
+  name: llm-openshift
+  namespace: mcp-system
+spec:
+  description: List pods in the llm project
+  tools:
+    - ocp_pods_list_in_namespace

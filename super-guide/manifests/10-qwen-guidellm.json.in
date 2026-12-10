@@ -1,0 +1,28 @@
+{
+  "name": "qwen38-guidellm-smoke",
+  "model": {
+    "url": "https://${POC_MAAS_HOST}/v1",
+    "name": "publishers/llm/models/RedHatAI/Qwen3.8-27B-NVFP4",
+    "auth": {
+      "secret_ref": "poc-qwen-key"
+    }
+  },
+  "benchmarks": [
+    {
+      "provider_id": "guidellm",
+      "id": "concurrent",
+      "parameters": {
+        "profile": "concurrent",
+        "rate": 1,
+        "max_seconds": 30,
+        "max_requests": 8,
+        "processor": "RedHatAI/Qwen3.8-27B-NVFP4",
+        "data": "prompt_tokens=64,output_tokens=16",
+        "request_type": "chat_completions"
+      }
+    }
+  ],
+  "experiment": {
+    "name": "super-guide-evalhub"
+  }
+}

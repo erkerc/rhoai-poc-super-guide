@@ -1,0 +1,67 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mortgage-gateway-client
+  namespace: gateway-system
+spec:
+  podSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: mcp-gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm
+          podSelector:
+            matchLabels:
+              app: ogx
+              app.kubernetes.io/instance: lsd-genai-playground
+      ports:
+        - port: 8001
+          protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mortgage-tools
+  namespace: llm
+  labels:
+    mcp-server: "true"
+spec:
+  parentRefs:
+    - name: mcp-gateway
+      namespace: gateway-system
+      sectionName: mortgage-upstream
+  hostnames:
+    - mortgage-3730.mcp.local
+  rules:
+    - backendRefs:
+        - name: mortgage-tools
+          port: 9090
+---
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPServerRegistration
+metadata:
+  name: mortgage-tools
+  namespace: llm
+spec:
+  prefix: mortgage_
+  path: /mcp
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: mortgage-tools
+    namespace: llm
+---
+apiVersion: mcp.kuadrant.io/v1
+kind: MCPVirtualServer
+metadata:
+  name: mortgage-3730
+  namespace: mcp-system
+spec:
+  description: Fed Aura Capital synthetic mortgage review
+  tools:
+    - mortgage_loan_scoring
+    - mortgage_compliance

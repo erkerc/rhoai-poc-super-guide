@@ -1,0 +1,37 @@
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: nvidia-gpu-l40s-48gb
+  namespace: redhat-ods-applications
+  annotations:
+    openshift.io/display-name: NVidia GPU L40s 48GB
+    openshift.io/description: AWS g6e.2xlarge single NVIDIA L40S 48GB GPU profile
+spec:
+  identifiers:
+    - displayName: CPU
+      identifier: cpu
+      minCount: "1"
+      defaultCount: "1"
+      maxCount: "8"
+      resourceType: CPU
+    - displayName: Memory
+      identifier: memory
+      minCount: 8Gi
+      defaultCount: 8Gi
+      maxCount: 16Gi
+      resourceType: Memory
+    - displayName: NVIDIA L40S GPU
+      identifier: nvidia.com/gpu
+      minCount: "1"
+      defaultCount: "1"
+      maxCount: "1"
+      resourceType: Accelerator
+  scheduling:
+    type: Node
+    node:
+      nodeSelector:
+        node.kubernetes.io/instance-type: g6e.2xlarge
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule

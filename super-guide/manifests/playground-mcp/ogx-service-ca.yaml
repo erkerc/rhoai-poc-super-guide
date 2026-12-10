@@ -1,0 +1,17 @@
+# JSON Patch for the llm Playground OGXServer. The test protects customized launch commands.
+- op: test
+  path: /spec/workload/overrides/command
+  value:
+    - "/bin/sh"
+    - "-c"
+    - "ogx run /etc/ogx/config.yaml --insecure"
+- op: replace
+  path: /spec/workload/overrides/command
+  value:
+    - /bin/sh
+    - -ec
+    - |
+      bundle=/tmp/ogx-playground-ca.pem
+      cat /etc/pki/tls/cert.pem /var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt > "$bundle"
+      export SSL_CERT_FILE="$bundle" REQUESTS_CA_BUNDLE="$bundle"
+      exec ogx run /etc/ogx/config.yaml --insecure

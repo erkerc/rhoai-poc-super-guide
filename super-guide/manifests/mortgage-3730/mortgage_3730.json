@@ -1,0 +1,29 @@
+{
+  "bank": "Fed Aura Capital",
+  "application_id": "3730",
+  "loan_type": "VA Loan (30-Year Fixed)",
+  "loan_amount_usd": 380000,
+  "property_appraisal_usd": 385000,
+  "ltv_percent": 98.7,
+  "applicant": {
+    "name": "Jordan Rivera (Fictitious Applicant)",
+    "service_status": "Veteran - Honorable Discharge",
+    "credit_score": 718,
+    "gross_monthly_income_usd": 9850,
+    "monthly_debt_obligations_usd": 3740,
+    "dti_percent": 38.0,
+    "residual_income_usd": 1420,
+    "va_residual_income_minimum_usd": 1003,
+    "employment_years": 4.5,
+    "reserves_months": 3.5
+  },
+  "documents_on_file": {
+    "va_certificate_of_eligibility": true,
+    "dd214_verified": true,
+    "appraisal_nov_received": true,
+    "initial_trid_loan_estimate_sent": true,
+    "pay_stub_age_days": 42,
+    "va_pest_inspection_clearance": false,
+    "flood_zone_determination": true
+  }
+}

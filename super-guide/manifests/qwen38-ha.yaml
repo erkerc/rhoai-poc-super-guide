@@ -1,0 +1,58 @@
+# Multi-replica LLMInferenceService with RHOAI 3.5 default 4-scorer EPP profile (2:2:3:2)
+apiVersion: serving.kserve.io/v1alpha1
+kind: LLMInferenceService
+metadata:
+  name: qwen38-27b-ha
+  namespace: llm
+spec:
+  replicas: 2
+  model:
+    uri: pvc://qwen3-8-27b-nvfp4-pvc/Qwen3.8-27B-NVFP4
+    name: RedHatAI/Qwen3.8-27B-NVFP4
+  router:
+    route: {}
+    gateway: {}
+    scheduler:
+      config:
+        inline:
+          apiVersion: llm-d.ai/v1alpha1
+          kind: EndpointPickerConfig
+          plugins:
+            - type: queue-scorer
+            - type: kv-cache-utilization-scorer
+            - type: prefix-cache-scorer
+            - type: no-hit-lru-scorer
+          schedulingProfiles:
+            - name: default
+              plugins:
+                - pluginRef: queue-scorer
+                  weight: 2
+                - pluginRef: kv-cache-utilization-scorer
+                  weight: 2
+                - pluginRef: prefix-cache-scorer
+                  weight: 3
+                - pluginRef: no-hit-lru-scorer
+                  weight: 2
+  template:
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    containers:
+      - name: main
+        env:
+          - name: VLLM_ADDITIONAL_ARGS
+            value: >-
+              --enable-prefix-caching
+              --enable-auto-tool-choice
+              --tool-call-parser=qwen3_coder
+              --reasoning-parser=qwen3
+        resources:
+          requests:
+            cpu: "4"
+            memory: 16Gi
+            nvidia.com/gpu: "1"
+          limits:
+            cpu: "8"
+            memory: 32Gi
+            nvidia.com/gpu: "1"

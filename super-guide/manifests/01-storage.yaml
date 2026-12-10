@@ -1,0 +1,200 @@
+apiVersion: objectbucket.io/v1alpha1
+kind: ObjectBucketClaim
+metadata:
+  name: super-guide-mlflow
+  namespace: redhat-ods-applications
+spec:
+  generateBucketName: super-guide-mlflow
+  storageClassName: openshift-storage.noobaa.io
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: poc-registry-db-data
+  namespace: rhoai-model-registries
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 4Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: poc-registry-db
+  namespace: rhoai-model-registries
+spec:
+  selector:
+    app: poc-registry-db
+  ports:
+  - port: 5432
+    targetPort: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: poc-registry-db
+  namespace: rhoai-model-registries
+spec:
+  podSelector:
+    matchLabels:
+      app: poc-registry-db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - port: 5432
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: poc-registry-db
+  namespace: rhoai-model-registries
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: &id001
+      app: poc-registry-db
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: postgres
+        image: registry.redhat.io/rhel9/postgresql-16:latest
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRESQL_USER
+          value: modelregistry
+        - name: POSTGRESQL_DATABASE
+          value: modelregistry
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: poc-registry-db-credentials
+              key: password
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/pgsql/data
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -h
+            - 127.0.0.1
+            - -U
+            - modelregistry
+            - -d
+            - modelregistry
+        resources:
+          requests:
+            memory: 128Mi
+            cpu: 50m
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: poc-registry-db-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: poc-ogx-db-data
+  namespace: my-agent-project
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 4Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: poc-ogx-db
+  namespace: my-agent-project
+spec:
+  selector:
+    app: poc-ogx-db
+  ports:
+  - port: 5432
+    targetPort: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: poc-ogx-db
+  namespace: my-agent-project
+spec:
+  podSelector:
+    matchLabels:
+      app: poc-ogx-db
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - port: 5432
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: poc-ogx-db
+  namespace: my-agent-project
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: &id001
+      app: poc-ogx-db
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: postgres
+        image: registry.redhat.io/rhel9/postgresql-16:latest
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRESQL_USER
+          value: ogx
+        - name: POSTGRESQL_DATABASE
+          value: ogx
+        - name: POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: poc-ogx-db-credentials
+              key: password
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/pgsql/data
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -h
+            - 127.0.0.1
+            - -U
+            - ogx
+            - -d
+            - ogx
+        resources:
+          requests:
+            memory: 128Mi
+            cpu: 50m
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: poc-ogx-db-data

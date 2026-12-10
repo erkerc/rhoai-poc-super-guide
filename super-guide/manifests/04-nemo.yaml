@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nemo-quickstart-config
+  namespace: guardrails-demo
+data:
+  config.yaml: |
+    rails:
+      config:
+        sensitive_data_detection:
+          input:
+            entities: [EMAIL_ADDRESS, PERSON, PHONE_NUMBER, CREDIT_CARD, US_SSN]
+        regex_detection:
+          input:
+            patterns:
+              - '\b(password|secret|api[_-]?key|token)\b'
+              - '\d{3}-\d{2}-\d{4}'
+            case_insensitive: true
+      input:
+        flows:
+          - detect sensitive data on input
+          - regex check input
+  rails.co: '# Must exist even when using built-in library flows only'
+---
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: NemoGuardrails
+metadata:
+  name: nemo-quickstart
+  annotations:
+    security.opendatahub.io/enable-auth: 'true'
+  namespace: guardrails-demo
+spec:
+  nemoConfigs:
+    - name: nemo-quickstart-config
+      configMaps:
+        - nemo-quickstart-config
+      default: true
+  env:
+    - name: OPENAI_API_KEY
+      value: not-used

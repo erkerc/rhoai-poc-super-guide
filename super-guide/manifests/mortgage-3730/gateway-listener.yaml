@@ -1,0 +1,19 @@
+# Apply with server-side apply and the mortgage-demo field manager.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mcp-gateway
+  namespace: gateway-system
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: mortgage-upstream
+      hostname: mortgage-3730.mcp.local
+      protocol: HTTP
+      port: 8001
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm

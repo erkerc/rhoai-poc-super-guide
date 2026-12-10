@@ -1,0 +1,16 @@
+apiVersion: kueue.openshift.io/v1
+kind: Kueue
+metadata:
+  name: cluster
+spec:
+  managementState: Managed
+  config:
+    integrations:
+      frameworks:
+        - BatchJob
+        - Pod
+        - Deployment
+        - StatefulSet
+        - PyTorchJob
+        - RayJob
+        - RayCluster

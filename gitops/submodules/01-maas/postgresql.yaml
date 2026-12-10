@@ -1,0 +1,123 @@
+# PoC PostgreSQL 16 for maas-api + maas-db-config Secret + User Workload Monitoring.
+# For production, replace with an external HA PostgreSQL 14+ instance and sslmode=verify-full.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: maas-postgres
+  labels:
+    app.kubernetes.io/part-of: models-as-a-service
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: maas-postgresql-credentials
+  namespace: maas-postgres
+type: Opaque
+stringData:
+  database-user: maas
+  database-password: CHANGEME-maas-poc-password
+  database-name: maasdb
+  database-admin-password: CHANGEME-maas-admin-password
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: maas-db-config
+  namespace: redhat-ai-gateway-infra
+  labels:
+    app.kubernetes.io/part-of: models-as-a-service
+type: Opaque
+stringData:
+  DB_CONNECTION_URL: postgresql://maas:CHANGEME-maas-poc-password@maas-postgresql.maas-postgres.svc.cluster.local:5432/maasdb?sslmode=disable
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: maas-postgresql
+  namespace: maas-postgres
+  labels:
+    app.kubernetes.io/name: maas-postgresql
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: maas-postgresql
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: maas-postgresql
+  namespace: maas-postgres
+  labels:
+    app.kubernetes.io/name: maas-postgresql
+spec:
+  serviceName: maas-postgresql
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: maas-postgresql
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: maas-postgresql
+    spec:
+      containers:
+        - name: postgresql
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgresql
+              containerPort: 5432
+          env:
+            - name: POSTGRESQL_USER
+              valueFrom:
+                secretKeyRef: { name: maas-postgresql-credentials, key: database-user }
+            - name: POSTGRESQL_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: maas-postgresql-credentials, key: database-password }
+            - name: POSTGRESQL_DATABASE
+              valueFrom:
+                secretKeyRef: { name: maas-postgresql-credentials, key: database-name }
+            - name: POSTGRESQL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: maas-postgresql-credentials, key: database-admin-password }
+            - name: POSTGRESQL_MAX_CONNECTIONS
+              value: "200"
+          readinessProbe:
+            exec:
+              command: ["/usr/libexec/check-container"]
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["/usr/libexec/check-container", "--live"]
+            initialDelaySeconds: 60
+            timeoutSeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits:   { cpu: "2",  memory: 2Gi }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/pgsql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-monitoring-config
+  namespace: openshift-monitoring
+data:
+  config.yaml: |
+    enableUserWorkload: true

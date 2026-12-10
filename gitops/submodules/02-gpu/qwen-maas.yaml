@@ -1,0 +1,52 @@
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: qwen3-8-27b-nvfp4
+  namespace: llm
+  annotations:
+    openshift.io/display-name: Qwen3.8 27B NVFP4 (L40S)
+    opendatahub.io/genai-use-case: chat
+spec:
+  modelRef:
+    kind: LLMInferenceService
+    name: qwen3-8-27b-nvfp4
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: qwen3-8-27b-poc
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: Qwen3.8 27B PoC Tier (10k tok/1m)
+spec:
+  owner:
+    groups:
+      - name: system:authenticated
+  priority: 20
+  tokenMetadata:
+    organizationId: poc-demo
+    costCenter: cc-0000
+  modelRefs:
+    - name: qwen3-8-27b-nvfp4
+      namespace: llm
+      tokenRateLimits:
+        - limit: 10000
+          window: 1m
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: qwen3-8-27b-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: Qwen3.8 27B Access Policy
+spec:
+  meteringMetadata:
+    organizationId: poc-demo
+    costCenter: cc-0000
+  subjects:
+    groups:
+      - name: system:authenticated
+  modelRefs:
+    - name: qwen3-8-27b-nvfp4
+      namespace: llm

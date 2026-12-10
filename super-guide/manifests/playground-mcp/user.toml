@@ -1,0 +1,14 @@
+port = "8080"
+bind_address = "127.0.0.1"
+kubeconfig = "/config/user.kubeconfig"
+cluster_auth_mode = "passthrough"
+require_oauth = true
+skip_jwt_verification = true
+stateless = true
+read_only = false
+toolsets = [
+  "cluster-diagnostics", "cni-diagnostics", "config", "core", "helm", "kcp",
+  "kubevirt", "netedge", "netobserv", "oadp", "observability/logs",
+  "observability/metrics", "observability/otelcol", "observability/traces",
+  "openshift/mustgather", "ossm", "ovn-kubernetes", "tekton",
+]

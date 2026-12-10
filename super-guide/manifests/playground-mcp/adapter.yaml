@@ -1,0 +1,221 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: playground-mortgage
+  namespace: llm
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: playground-mcp
+  namespace: llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: playground-mcp
+  template:
+    metadata:
+      labels:
+        app: playground-mcp
+    spec:
+      serviceAccountName: playground-mortgage
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: router
+          image: registry.access.redhat.com/ubi9/nginx-124@sha256:8211da0ddd83c85a24dde0d4c35a9f482f43bb23516f94eb0da61dbf7443ea2a
+          command:
+            - "/usr/sbin/nginx"
+            - "-g"
+            - "daemon off;"
+            - "-c"
+            - "/config/nginx.conf"
+          ports:
+            - name: mcp
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: mcp
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+        - name: mortgage-identity
+          image: registry.access.redhat.com/ubi9/python-311@sha256:7b6cb58d3ff034df7b300800bd89a469d9bd2f739d43250d76b9c9e805307ab5
+          command:
+            - python3
+            - -B
+            - /config/identity.py
+          resources:
+            requests:
+              cpu: 5m
+              memory: 20Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: identity
+              mountPath: /var/run/mortgage
+              readOnly: true
+          readinessProbe:
+            exec:
+              command:
+                - python3
+                - -c
+                - "import socket; socket.create_connection(('127.0.0.1', 8091), 1).close()"
+      volumes:
+        - name: config
+          configMap:
+            name: playground-mcp-router
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: identity
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  audience: poc-mcp-gateway
+                  expirationSeconds: 900
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: playground-mcp
+  namespace: llm
+spec:
+  selector:
+    app: playground-mcp
+  ports:
+    - name: mcp
+      port: 8080
+      targetPort: mcp
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: playground-mcp
+  namespace: llm
+spec:
+  podSelector:
+    matchLabels:
+      app: playground-mcp
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ogx
+              app.kubernetes.io/instance: lsd-genai-playground
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redhat-ods-applications
+          podSelector:
+            matchLabels:
+              deployment: gen-ai-ui
+      ports:
+        - port: 8080
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              mcp-server: openshift-mcp-server
+      ports:
+        - port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: mcp-gateway
+      ports:
+        - port: 8001
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+          podSelector:
+            matchLabels:
+              dns.operator.openshift.io/daemonset-dns: default
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+        - port: 5353
+          protocol: UDP
+        - port: 5353
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llm-playground-router
+  namespace: gateway-system
+spec:
+  podSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: mcp-gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm
+          podSelector:
+            matchLabels:
+              app: playground-mcp
+      ports:
+        - port: 8001
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: openshift-mcp-from-playground-router
+  namespace: llm
+spec:
+  podSelector:
+    matchLabels:
+      mcp-server: openshift-mcp-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: playground-mcp
+      ports:
+        - port: 8080

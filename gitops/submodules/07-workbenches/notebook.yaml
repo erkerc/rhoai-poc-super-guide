@@ -1,0 +1,35 @@
+apiVersion: kubeflow.org/v1
+kind: Notebook
+metadata:
+  name: poc-workbench
+  namespace: poc-workbench
+  annotations:
+    notebooks.opendatahub.io/inject-auth: "true"
+    openshift.io/display-name: PoC Code-Server Workbench (RHOAI 3.5)
+  labels:
+    app: poc-workbench
+    opendatahub.io/dashboard: "true"
+spec:
+  template:
+    spec:
+      containers:
+        - name: poc-workbench
+          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.5
+          ports:
+            - containerPort: 8787
+              name: notebook-port
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          volumeMounts:
+            - name: workbench-storage
+              mountPath: /opt/app-root/src
+      volumes:
+        - name: workbench-storage
+          persistentVolumeClaim:
+            claimName: poc-workbench-storage

@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Installs required core operators + NFD + NVIDIA GPU Operator + JobSet
+resources:
+  - ../../operators/required
+components:
+  - ../../operators/optional/nfd
+  - ../../operators/optional/nvidia-gpu
+  - ../../operators/optional/jobset

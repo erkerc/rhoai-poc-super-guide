@@ -1,0 +1,31 @@
+# Server-side apply merges only these keys into the dashboard's shared catalog.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-mcp-servers
+  namespace: redhat-ods-applications
+data:
+  llm-mortgage: |-
+    {
+      "url": "http://playground-mcp.llm.svc:8080/mortgage/mcp",
+      "transport": "streamable-http",
+      "description": "Fed Aura loan scoring and compliance through the authenticated MCP gateway. Connects automatically."
+    }
+  llm-status: |-
+    {
+      "url": "http://playground-mcp.llm.svc:8080/status/mcp",
+      "transport": "streamable-http",
+      "description": "Check the PoC status through the MCP gateway."
+    }
+  llm-openshift: |-
+    {
+      "url": "http://playground-mcp.llm.svc:8080/openshift/mcp",
+      "transport": "streamable-http",
+      "description": "List pods in llm through the read-only OpenShift MCP server."
+    }
+  llm-openshift-user: |-
+    {
+      "url": "https://openshift-mcp-user.llm.svc:8443/mcp",
+      "transport": "streamable-http",
+      "description": "Native OpenShift tools, including writes, using your own OpenShift credential and RBAC."
+    }

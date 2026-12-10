@@ -1,0 +1,149 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: openshift-mcp-user
+  namespace: llm
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: openshift-mcp-user-tls
+spec:
+  selector:
+    app: openshift-mcp-user
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openshift-mcp-user
+  namespace: llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: openshift-mcp-user
+  template:
+    metadata:
+      labels:
+        app: openshift-mcp-user
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mcp
+          image: registry.redhat.io/openshift-mcp/openshift-mcp-server-rhel9@sha256:a551fd58f7b2a7505a76ba2109ae5a8f031606605490c9c68d60f91f502f6fe5
+          args:
+            - "--config"
+            - "/config/user.toml"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          env:
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: api-ca
+              mountPath: /cluster
+              readOnly: true
+            - name: native-tmp
+              mountPath: /tmp
+        - name: frontend
+          image: registry.access.redhat.com/ubi9/nginx-124@sha256:8211da0ddd83c85a24dde0d4c35a9f482f43bb23516f94eb0da61dbf7443ea2a
+          command:
+            - /usr/sbin/nginx
+            - -g
+            - "daemon off;"
+            - -c
+            - /config/user-nginx.conf
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /ready
+              port: https
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: api-ca
+              mountPath: /cluster
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: openshift-mcp-user-config
+        - name: tls
+          secret:
+            secretName: openshift-mcp-user-tls
+        - name: api-ca
+          configMap:
+            name: kube-root-ca.crt
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: native-tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: openshift-mcp-user
+  namespace: llm
+spec:
+  podSelector:
+    matchLabels:
+      app: openshift-mcp-user
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ogx
+              app.kubernetes.io/instance: lsd-genai-playground
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redhat-ods-applications
+          podSelector:
+            matchLabels:
+              deployment: gen-ai-ui
+      ports:
+        - port: 8443

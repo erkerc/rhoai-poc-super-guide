@@ -1,0 +1,21 @@
+# Strategic merge patch for redhat-ods-applications/deployment/gen-ai-ui.
+# The MCP transport uses the Go system trust store for individual requests.
+spec:
+  template:
+    spec:
+      volumes:
+        - name: mcp-service-ca
+          configMap:
+            name: openshift-service-ca.crt
+            items:
+              - key: service-ca.crt
+                path: service-ca.crt
+      containers:
+        - name: gen-ai-ui
+          env:
+            - name: SSL_CERT_DIR
+              value: /etc/pki/tls/certs:/etc/ssl/certs:/var/run/mcp-service-ca
+          volumeMounts:
+            - name: mcp-service-ca
+              mountPath: /var/run/mcp-service-ca
+              readOnly: true

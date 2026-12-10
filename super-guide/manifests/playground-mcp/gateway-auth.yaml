@@ -1,0 +1,33 @@
+apiVersion: kuadrant.io/v1
+kind: AuthPolicy
+metadata:
+  name: mcp-poc-client
+  namespace: gateway-system
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    sectionName: mcp
+  defaults:
+    rules:
+      authentication:
+        poc-token:
+          kubernetesTokenReview:
+            audiences:
+              - poc-mcp-gateway
+      authorization:
+        dedicated-client:
+          patternMatching:
+            patterns:
+              - any:
+                  - selector: auth.identity.user.username
+                    operator: eq
+                    value: system:serviceaccount:my-agent-project:poc-client
+                  - all:
+                      - selector: auth.identity.user.username
+                        operator: eq
+                        value: system:serviceaccount:llm:playground-mortgage
+                      - selector: context.request.http.headers.x-mcp-virtualserver
+                        operator: eq
+                        value: mcp-system/mortgage-3730

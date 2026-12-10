@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nemo-poc-config
+  namespace: agents-poc
+data:
+  config.yaml: |
+    models: []
+    rails:
+      input:
+        flows:
+          - check blocked terms
+  rails.co: |
+    define flow check blocked terms
+      if "drop table" in $user_message.lower()
+        bot refuse unsafe sql
+        stop
+    define bot refuse unsafe sql
+      "I cannot execute destructive SQL instructions."
+---
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: NemoGuardrails
+metadata:
+  name: nemo-poc
+  namespace: agents-poc
+spec:
+  nemoConfigs:
+    - name: default
+      configMaps:
+        - nemo-poc-config
+  env:
+    - name: OPENAI_API_KEY
+      value: not-used

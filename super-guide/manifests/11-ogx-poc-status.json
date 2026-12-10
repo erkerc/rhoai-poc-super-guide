@@ -1,0 +1,21 @@
+{
+  "model": "vllm-inference/publishers/llm/models/RedHatAI/Qwen3.8-27B-NVFP4",
+  "input": "Use poc_status once to check the deployment now. After you receive its result, report the exact status text.",
+  "tools": [
+    {
+      "type": "mcp",
+      "server_label": "poc_gateway",
+      "server_url": "http://mcp-gateway-openshift-default.gateway-system.svc:8001/mcp",
+      "headers": {
+        "Host": "mcp.example.com",
+        "X-Mcp-Virtualserver": "mcp-system/poc-tools"
+      },
+      "allowed_tools": ["poc_status"],
+      "require_approval": "never"
+    }
+  ],
+  "tool_choice": "auto",
+  "temperature": 0,
+  "stream": false,
+  "store": false
+}

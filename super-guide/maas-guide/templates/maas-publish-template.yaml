@@ -1,0 +1,291 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: maas-publish
+  annotations:
+    openshift.io/display-name: "Publish a model to MaaS — ModelRef, Subscription with token rate limits, AuthPolicy"
+    description: >-
+      The three objects that turn a deployed LLMInferenceService into a governed
+      MaaS model, in one template, processed once per (model, tier) pair.
+
+        MaaSModelRef      registers the model; the controller fills in
+                          status.endpoint and status.phase from the backend
+        MaaSSubscription  grants a group a token budget — three windows, so it
+                          behaves the way people expect a quota to behave
+        MaaSAuthPolicy    grants the same subjects access through the gateway
+
+      BOTH POLICY AND SUBSCRIPTION ARE REQUIRED, and they are separate on
+      purpose. One Premium subscription can span twenty models while each team's
+      policy exposes only the five they should see. A subscription without a
+      policy gives a user quota they cannot spend. A policy without a
+      subscription gives them access to a zero-token budget, because the
+      controller's gateway-default-deny TokenRateLimitPolicy refuses anything
+      not covered by a subscription.
+
+      WHERE THINGS LIVE, and the webhook enforces it:
+        MaaSModelRef      the MODEL namespace, beside the LLMInferenceService
+        MaaSAuthPolicy    the TENANT namespace
+        MaaSSubscription  the TENANT namespace
+      Tenant namespace is models-as-a-service for the default tenant and
+      ai-tenant-<name> for any other. Both are rejected in a namespace with no
+      MaasTenantConfig.
+
+      THREE WINDOWS ON ONE MODEL. tokenRateLimits is a list and every entry is
+      its own Limitador counter; all of them must pass.
+        1m    burst ceiling  — one runaway client cannot drain the day's budget
+                               in ninety seconds
+        1h    pace           — smooths a bad afternoon into a slow afternoon
+        24h   the real quota — the number in the contract
+      Keep them consistent: a 1m limit above the 1h limit divided by 60 is never
+      the binding constraint, so you have written a limit that cannot fire.
+      Windows are FIXED buckets, not sliding ones — a client can spend the
+      minute's budget at 0:59 and the next minute's at 1:01, so the real
+      short-term worst case is two windows back to back.
+      Units are s, m or h with a magnitude of 1-9999. DAYS ARE NOT ACCEPTED:
+      write 24h, never 1d. The CRD pattern rejects it.
+
+      GROUPS FOR PEOPLE, users FOR MACHINES. One group of five hundred people
+      is one rate-limit counter. Five hundred individuals in owner.users is five
+      hundred counters per model per window, and five hundred user label values
+      in Prometheus. The SERVICE_ACCOUNT parameter is there because a CI
+      pipeline that starts looping should exhaust its own budget, not the
+      team's.
+
+      TOKEN LIMITS ONLY BITE ON /v1/chat/completions. Limitador counts
+      usage.total_tokens out of the response body, and only the OpenAI chat
+      completions shape carries that field. Requests to /v1/messages (Anthropic)
+      or /v1/responses still authenticate and still respect model access, but no
+      token limit is enforced on them.
+
+      ONE HTTPRoute, ONE EFFECTIVE POLICY. If several MaaSModelRefs land on the
+      same HTTPRoute, only one generated TokenRateLimitPolicy is fully enforced;
+      the others report Enforced with reason Overridden while the MaaS
+      controller still reports the subscription ready, because it checks
+      Accepted rather than Enforced. Give each model its own route unless every
+      model on it shares one subscription. Still true in MaaS 3.4 and 3.5.
+
+      NOT EMITTED HERE: billingRate. The field exists on ModelSubscriptionRef and
+      is documented only as "cost per token"; its shape is not published, so
+      this template does not guess. Read it off your own cluster:
+        oc explain maassubscription.spec.modelRefs.billingRate --recursive
+
+      Usage:
+        oc process --local -f maas-publish-template.yaml \
+          -p MODEL_NAME=qwen3-8b -p GROUP=platform-engineering \
+          -p ORGANIZATION_ID=platform-org -p COST_CENTER=cc-4471 \
+          | oc apply -f -
+    tags: maas,subscription,authpolicy,ratelimit,publish
+objects:
+  - apiVersion: maas.opendatahub.io/v1alpha1
+    kind: MaaSModelRef
+    metadata:
+      name: ${MODEL_REF_NAME}
+      namespace: ${MODEL_NAMESPACE}
+      annotations:
+        # These come back in modelDetails from GET /v1/models, and are what the
+        # dashboard and GenAI Studio render. A model with no display metadata
+        # shows up as a bare resource name in a picker.
+        openshift.io/display-name: ${MODEL_DISPLAY_NAME}
+        openshift.io/description: ${MODEL_DESCRIPTION}
+        opendatahub.io/genai-use-case: ${GENAI_USE_CASE}
+        opendatahub.io/context-window: ${CONTEXT_WINDOW}
+        opendatahub.io/model-capabilities: ${MODEL_CAPABILITIES}
+    spec:
+      modelRef:
+        kind: ${BACKEND_KIND}
+        # Must match the backend resource name exactly, in this namespace.
+        name: ${MODEL_NAME}
+      # Which tenant's gateway this model routes through. models-as-a-service
+      # is the default tenant's AITenant name, so the default is explicit
+      # rather than implicit. A value naming no existing AITenant is rejected
+      # by the validating webhook.
+      tenantRef: ${TENANT_REF}
+
+  - apiVersion: maas.opendatahub.io/v1alpha1
+    kind: MaaSSubscription
+    metadata:
+      name: ${SUBSCRIPTION_NAME}
+      namespace: ${TENANT_NAMESPACE}
+      annotations:
+        openshift.io/display-name: ${SUBSCRIPTION_DISPLAY_NAME}
+        openshift.io/description: ${SUBSCRIPTION_DESCRIPTION}
+    spec:
+      owner:
+        groups:
+          - name: ${GROUP}
+        users:
+          # Set SERVICE_ACCOUNT to a full Kubernetes username, e.g.
+          # system:serviceaccount:ci:pipeline-bot. Delete this entry from both
+          # objects if you have no programmatic caller — an empty string is a
+          # subject that matches nobody and still costs a counter.
+          - ${SERVICE_ACCOUNT}
+      modelRefs:
+        - name: ${MODEL_REF_NAME}
+          namespace: ${MODEL_NAMESPACE}
+          tokenRateLimits:
+            - limit: ${{BURST_TOKEN_LIMIT}}
+              window: ${BURST_WINDOW}
+            - limit: ${{HOURLY_TOKEN_LIMIT}}
+              window: ${HOURLY_WINDOW}
+            - limit: ${{DAILY_TOKEN_LIMIT}}
+              window: ${DAILY_WINDOW}
+      # Decides which subscription an API key binds to when the user belongs to
+      # several and does not name one. Higher wins. Applies ONLY at key
+      # creation — it is not a runtime precedence and it is not access control.
+      # Documented scheme: 100 production, 50 staging, 0 development,
+      # -10 sandbox. Leave gaps so you can insert a tier later.
+      priority: ${{PRIORITY}}
+      # organization_id and cost_center on the Limitador token counters come
+      # from here. Without them your usage report has rows you cannot attribute
+      # to anyone.
+      tokenMetadata:
+        organizationId: ${ORGANIZATION_ID}
+        costCenter: ${COST_CENTER}
+
+  - apiVersion: maas.opendatahub.io/v1alpha1
+    kind: MaaSAuthPolicy
+    metadata:
+      name: ${AUTH_POLICY_NAME}
+      namespace: ${TENANT_NAMESPACE}
+      annotations:
+        openshift.io/display-name: ${AUTH_POLICY_DISPLAY_NAME}
+    spec:
+      modelRefs:
+        - name: ${MODEL_REF_NAME}
+          namespace: ${MODEL_NAMESPACE}
+      subjects:
+        groups:
+          - name: ${GROUP}
+        users:
+          - ${SERVICE_ACCOUNT}
+      # Attribution that follows the request into the token metrics. Set the
+      # same values as tokenMetadata above unless you have a reason for them to
+      # differ.
+      meteringMetadata:
+        organizationId: ${ORGANIZATION_ID}
+        costCenter: ${COST_CENTER}
+
+parameters:
+  - name: MODEL_NAME
+    displayName: Backend resource name
+    description: The LLMInferenceService (or ExternalModel) name, exactly.
+    value: qwen3-8b
+    required: true
+  - name: MODEL_REF_NAME
+    description: >-
+      Name of the MaaSModelRef object. Keeping it distinct from MODEL_NAME —
+      the -ref convention — makes it obvious in policy YAML which name refers
+      to which object.
+    value: qwen3-8b-ref
+    required: true
+  - name: BACKEND_KIND
+    description: "LLMInferenceService for an on-cluster model, ExternalModel for a hosted provider."
+    value: LLMInferenceService
+    required: true
+  - name: MODEL_NAMESPACE
+    description: >-
+      Where the LLMInferenceService runs. Must carry
+      maas.opendatahub.io/gateway-access=true, or the generated HTTPRoute
+      cannot attach to the MaaS Gateway.
+    value: llm
+    required: true
+  - name: MODEL_DISPLAY_NAME
+    value: "Qwen3 8B FP8"
+    required: true
+  - name: MODEL_DESCRIPTION
+    value: "General-purpose chat model, FP8 quantised"
+    required: true
+  - name: GENAI_USE_CASE
+    value: "chat"
+    required: true
+  - name: CONTEXT_WINDOW
+    description: Shown in the catalogue. Keep it honest against --max-model-len.
+    value: "16384"
+    required: true
+  - name: MODEL_CAPABILITIES
+    description: A JSON array as a string.
+    value: '["text-generation","chat"]'
+    required: true
+
+  - name: TENANT_REF
+    description: >-
+      AITenant name. models-as-a-service for the default tenant; the tenant
+      name for any other.
+    value: models-as-a-service
+    required: true
+  - name: TENANT_NAMESPACE
+    description: >-
+      models-as-a-service for the default tenant; ai-tenant-<name> otherwise.
+      Must contain a MaasTenantConfig or the webhook rejects both objects.
+    value: models-as-a-service
+    required: true
+
+  - name: GROUP
+    displayName: Group granted access and quota
+    description: >-
+      An OpenShift group, or system:authenticated for everyone with a cluster
+      login. With external OIDC this must match the group claim in that
+      tenant's tokens exactly, and the claim has to satisfy [A-Za-z0-9:._/-] —
+      the gateway rejects tokens whose group names contain anything else.
+    value: "system:authenticated"
+    required: true
+  - name: SERVICE_ACCOUNT
+    displayName: Programmatic identity with its own counters
+    description: >-
+      Full Kubernetes username form. Reserve this for ServiceAccounts: each
+      entry in users is a separate rate-limit counter per model per window and
+      a separate Prometheus label value.
+    value: "system:serviceaccount:ci:pipeline-bot"
+    required: true
+
+  - name: SUBSCRIPTION_NAME
+    value: standard-subscription
+    required: true
+  - name: SUBSCRIPTION_DISPLAY_NAME
+    value: "Standard subscription"
+    required: true
+  - name: SUBSCRIPTION_DESCRIPTION
+    value: "20k/min burst, 400k/hour, 4M/day"
+    required: true
+  - name: AUTH_POLICY_NAME
+    value: standard-access
+    required: true
+  - name: AUTH_POLICY_DISPLAY_NAME
+    value: "Standard access"
+    required: true
+
+  - name: BURST_TOKEN_LIMIT
+    displayName: Burst ceiling (tokens)
+    description: >-
+      Total tokens — prompt plus completion — from usage.total_tokens in the
+      response body. There is no separate input and output budget.
+    value: "20000"
+    required: true
+  - name: BURST_WINDOW
+    value: "1m"
+    required: true
+  - name: HOURLY_TOKEN_LIMIT
+    description: "Set this above BURST x 60 and the burst limit never binds."
+    value: "400000"
+    required: true
+  - name: HOURLY_WINDOW
+    value: "1h"
+    required: true
+  - name: DAILY_TOKEN_LIMIT
+    value: "4000000"
+    required: true
+  - name: DAILY_WINDOW
+    description: "24h, not 1d. Day units are rejected by the CRD pattern."
+    value: "24h"
+    required: true
+
+  - name: PRIORITY
+    value: "10"
+    required: true
+  - name: ORGANIZATION_ID
+    description: Becomes the organization_id label on the token counters.
+    value: ""
+    required: false
+  - name: COST_CENTER
+    value: ""
+    required: false
