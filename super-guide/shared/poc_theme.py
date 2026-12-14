@@ -34,6 +34,7 @@ MODULES_META = [
     {"id": "mlflow", "label": "05 · MLflow & Model Registry", "href_from_guide": "mlflow-runbook.html", "href_from_hub": "guides/mlflow-runbook.html"},
     {"id": "evalhub", "label": "06 · EvalHub & LLM Evaluation", "href_from_guide": "evalhub-runbook.html", "href_from_hub": "guides/evalhub-runbook.html"},
     {"id": "workbenches", "label": "07 · Workbenches & IDEs", "href_from_guide": "workbenches-runbook.html", "href_from_hub": "guides/workbenches-runbook.html"},
+    {"id": "external-models", "label": "08 · External Models (OpenAI & Claude)", "href_from_guide": "external-models-runbook.html", "href_from_hub": "guides/external-models-runbook.html"},
 ]
 
 

@@ -149,17 +149,24 @@ def build_e2e_svg() -> str:
   <text x="28" y="259" font-family="Red Hat Display,sans-serif" font-size="10.5" font-weight="700" fill="#151515" letter-spacing="1">OPENSHIFT AI 3.5 ACCELERATOR, SERVING &amp; STORAGE FOUNDATION</text>
 
   <g class="arch-node" data-mod="gpu" data-href="guides/gpu-management-runbook.html" data-tip="02 GPU Management &amp; Serving (single-GPU path verified) — NVIDIA GPU Operator, HardwareProfiles (NVidia GPU L40s 48GB / g6e.2xlarge), Kueue queues, RWX CephFS model weights, vLLM (Marlin NVFP4/FP8), and llm-d EPP routing.">
-    <rect x="28" y="270" width="540" height="70" rx="6" fill="#ffffff" stroke="#3e8635" stroke-width="1.5"/>
-    <text x="298" y="294" text-anchor="middle" font-family="Red Hat Display,sans-serif" font-size="13.5" font-weight="700" fill="#151515">02 · GPU Management, HardwareProfiles &amp; vLLM / llm-d</text>
-    <text x="298" y="313" text-anchor="middle" font-family="Red Hat Mono,monospace" font-size="10" fill="#2e6b24">NVIDIA L40S 48GB (g6e.2xlarge) · Kueue · RWX CephFS Cache</text>
-    <text x="298" y="329" text-anchor="middle" font-family="Red Hat Text,sans-serif" font-size="10" fill="#4d4d4f">LLMInferenceService · Qwen3.8-27B-NVFP4 · OPT-125M Simulator</text>
+    <rect x="28" y="270" width="380" height="70" rx="6" fill="#ffffff" stroke="#3e8635" stroke-width="1.5"/>
+    <text x="218" y="294" text-anchor="middle" font-family="Red Hat Display,sans-serif" font-size="13" font-weight="700" fill="#151515">02 · GPU Serving (vLLM / llm-d)</text>
+    <text x="218" y="313" text-anchor="middle" font-family="Red Hat Mono,monospace" font-size="9.5" fill="#2e6b24">L40S 48GB · Kueue · CephFS RWX</text>
+    <text x="218" y="329" text-anchor="middle" font-family="Red Hat Text,sans-serif" font-size="9.5" fill="#4d4d4f">Qwen3.8-27B-NVFP4 · OPT-125M</text>
   </g>
 
-  <g class="arch-node" data-mod="pluggable" data-tip="Pluggable Architecture — Drop any new PoC capability runbook (e.g. Fine-Tuning, Feature Store, Air-Gapped Mirror) into guides/ and add 1 JSON block in registry.json.">
-    <rect x="594" y="270" width="318" height="70" rx="6" fill="#ffffff" stroke="#0066cc" stroke-width="1.5" stroke-dasharray="6 4"/>
-    <text x="753" y="294" text-anchor="middle" font-family="Red Hat Display,sans-serif" font-size="13" font-weight="700" fill="#0066cc">+ Pluggable Use Case Slots</text>
-    <text x="753" y="313" text-anchor="middle" font-family="Red Hat Mono,monospace" font-size="10" fill="#4d4d4f">registry.json · shared/poc_theme.py</text>
-    <text x="753" y="329" text-anchor="middle" font-family="Red Hat Text,sans-serif" font-size="10" fill="#4d4d4f">Fine-Tuning · RAG Ops · Disconnected · Edge AI</text>
+  <g class="arch-node" data-mod="external-models" data-href="guides/external-models-runbook.html" data-tip="08 External Models (OpenAI, Claude &amp; Cloud LLMs) — Native inference.opendatahub.io ExternalProvider + ExternalModel CRDs, Multi-Provider API Passthrough (/v1/messages &amp; /v1/responses), Claude Code single-URL routing, Azure/Vertex/Bedrock, and weighted routing.">
+    <rect x="424" y="270" width="314" height="70" rx="6" fill="#ffffff" stroke="#ee0000" stroke-width="1.5"/>
+    <text x="581" y="294" text-anchor="middle" font-family="Red Hat Display,sans-serif" font-size="13" font-weight="700" fill="#151515">08 · External Models (Cloud LLMs)</text>
+    <text x="581" y="313" text-anchor="middle" font-family="Red Hat Mono,monospace" font-size="9.5" fill="#a60000">OpenAI · Claude · Azure · Vertex · Bedrock</text>
+    <text x="581" y="329" text-anchor="middle" font-family="Red Hat Text,sans-serif" font-size="9.5" fill="#4d4d4f">API Passthrough · Single-URL Routing</text>
+  </g>
+
+  <g class="arch-node" data-mod="pluggable" data-tip="Pluggable Architecture — Drop any new PoC capability runbook into guides/ and add 1 JSON block in registry.json.">
+    <rect x="754" y="270" width="158" height="70" rx="6" fill="#ffffff" stroke="#0066cc" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="833" y="295" text-anchor="middle" font-family="Red Hat Display,sans-serif" font-size="12" font-weight="700" fill="#0066cc">+ Pluggable Slots</text>
+    <text x="833" y="313" text-anchor="middle" font-family="Red Hat Mono,monospace" font-size="9" fill="#4d4d4f">registry.json</text>
+    <text x="833" y="329" text-anchor="middle" font-family="Red Hat Text,sans-serif" font-size="9" fill="#4d4d4f">Fine-Tuning · Edge</text>
   </g>
 
   <!-- Clean vertical connectors (zero text overlap) -->
@@ -168,8 +175,9 @@ def build_e2e_svg() -> str:
   <line x1="420" y1="82" x2="540" y2="144" stroke="#f0561d" stroke-width="1.6" marker-end="url(#arr-rh)"/>
   <line x1="605" y1="82" x2="415" y2="144" stroke="#4d4d4f" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-rh)"/>
   <line x1="703" y1="62" x2="726" y2="62" stroke="#4d4d4f" stroke-width="1.4" marker-end="url(#arr-rh)"/>
-  <line x1="238" y1="204" x2="238" y2="268" stroke="#ee0000" stroke-width="1.8" marker-end="url(#arr-red)"/>
-  <line x1="695" y1="204" x2="695" y2="268" stroke="#4d4d4f" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-rh)"/>
+  <line x1="218" y1="204" x2="218" y2="268" stroke="#ee0000" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <line x1="360" y1="204" x2="520" y2="268" stroke="#ee0000" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <line x1="833" y1="204" x2="833" y2="268" stroke="#4d4d4f" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-rh)"/>
 </svg>"""
     return (
         f'<div class="arch-card"><div class="arch-svg-wrap">{svg}</div>'

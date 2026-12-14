@@ -1,0 +1,43 @@
+# Submodule 08 — External Models (OpenAI, Anthropic Claude & Cloud LLMs)
+
+Exposes external foundation models through Red Hat OpenShift AI 3.5+ Models-as-a-Service (MaaS) using the native `inference.opendatahub.io/v1alpha1` (`ExternalProvider` + `ExternalModel`) CRDs and Multi-Provider API Passthrough.
+
+## Included Resources
+
+- `secrets.yaml` — Placeholder Secrets (`openai-api-key`, `anthropic-api-key`) in `llm` with required label `inference.llm-d.ai/ipp-managed: "true"`.
+- `openai.yaml` — `ExternalProvider/openai-provider`, `ExternalModel/gpt-4o` (`openai-chat`), `ExternalModel/gpt-4o-responses` (`openai-responses` native passthrough), and their `MaaSModelRef`s.
+- `anthropic-claude.yaml` — `ExternalProvider/anthropic-provider`, `ExternalModel/claude-sonnet` (`apiFormat: messages` — supports both native `/v1/messages` passthrough for Claude Code and automatic OpenAI `/v1/chat/completions` translation), and `MaaSModelRef`.
+- `maas-governance.yaml` — `MaaSSubscription/external-models-tier` and `MaaSAuthPolicy/external-models-access` in `models-as-a-service`.
+
+## Prerequisites
+
+1. `submodules/01-maas` deployed (`maas-default-gateway` Programmed, `llm` namespace labeled `maas.opendatahub.io/gateway-access=true`).
+2. `OdhDashboardConfig` `externalModels: true` (already enabled by default in `operators/required/rhoai/odh-dashboard-config.yaml`).
+
+## Apply (Keep Real API Keys Out of Git)
+
+```bash
+# 1. Apply the Kustomize package (creates CRDs + placeholder Secrets)
+oc apply -k submodules/08-external-models
+
+# 2. Inject real provider API keys out-of-band (never commit real keys!)
+oc create secret generic openai-api-key \
+  --from-literal=api-key="${OPENAI_UPSTREAM_KEY}" \
+  -n llm --dry-run=client -o yaml | oc apply -f -
+oc label secret openai-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
+
+oc create secret generic anthropic-api-key \
+  --from-literal=api-key="${ANTHROPIC_UPSTREAM_KEY}" \
+  -n llm --dry-run=client -o yaml | oc apply -f -
+oc label secret anthropic-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
+
+# 3. Verify reconciliation & auto-created Istio egress objects
+oc get externalprovider,externalmodel,maasmodelref -n llm
+oc get service,httproute,serviceentry,destinationrule -n llm
+```
+
+## Customizable Parameters
+
+- **Upstream Model IDs:** Update `spec.externalProviderRefs[].targetModel` in `openai.yaml` (e.g. `gpt-4o`, `gpt-5`, `o3`) or `anthropic-claude.yaml` (e.g. `claude-sonnet-4-20250514`, `claude-opus-4-6`).
+- **Token Budgets & Access Groups:** Edit `spec.modelRefs[].tokenRateLimits` and `groups` in `maas-governance.yaml`. Note that MaaS subscription-level token rate limits apply to `openai-chat` requests; passthrough formats (`messages`, `openai-responses`) rely on provider-level API key quotas.
+- **Additional Providers:** Add Azure OpenAI (`provider: azure`, `auth.type: apikey`), Google Vertex AI (`provider: vertex`, `auth.type: oauth2`), or AWS Bedrock (`provider: bedrock`, `auth.type: sigv4`) using the patterns in `super-guide/guides/external-models-runbook.html`.

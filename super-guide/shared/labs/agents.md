@@ -1,6 +1,6 @@
 ## Run the saved mortgage agent {#saved-mortgage-agent}
 
-1. In the [llm Playground](https://rh-ai.apps.ocp.7r8vt.sandbox3636.opentlc.com/gen-ai-studio/playground/llm), open **Settings → Load agent → Fed Aura Mortgage Review**.
+1. In the [llm Playground](https://demo-route-5.apps.example.com/gen-ai-studio/playground/llm), open **Settings → Load agent → Fed Aura Mortgage Review**.
 2. Under **Model**, confirm **Qwen3.8-27B-NVFP4** and the **qwen3-8-27b-poc** subscription. Under **MCP**, check **llm-mortgage**. The header should show **2 tools enabled**.
 3. Send the prompt below. Read the scoring recommendation, the compliance conditions and the final decision owner in Qwen’s reply.
 

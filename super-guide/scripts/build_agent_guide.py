@@ -1297,7 +1297,7 @@ python3 "$D/check_catalog.py" """
     return (
         '<section id="playground-mcp"><div class="sec-kicker">Gen AI Studio · llm</div>'
         '<h2>Use MCP tools in the Playground</h2><ol>'
-        '<li><a href="https://rh-ai.apps.ocp.7r8vt.sandbox3636.opentlc.com/gen-ai-studio/playground/llm">'
+        '<li><a href="https://demo-route-5.apps.example.com/gen-ai-studio/playground/llm">'
         'Open the llm Playground</a> and sign in. In <strong>Configure → Model</strong>, select the MaaS '
         'inference model <code>RedHatAI/Qwen3.8-27B-NVFP4</code> and subscription <code>qwen3-8-27b-poc</code>.</li>'
         '<li>Under <strong>Settings → MCP</strong>, select <code>llm-mortgage</code> for the mortgage demo or '
@@ -1326,7 +1326,7 @@ python3 "$D/check_catalog.py" """
         'rotation, restart the affected client or server to reload its CA or key pair. '
         '<a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/ai_applications/mcp-server">OpenShift MCP server documentation</a></p>'
         '<h3 id="saved-mortgage-agent">Run the saved Fed Aura mortgage agent</h3>'
-        '<ol><li><a href="https://rh-ai.apps.ocp.7r8vt.sandbox3636.opentlc.com/gen-ai-studio/playground/llm?agentProfileId=e60210f0-e0d4-41ce-8146-f239c61281ce">Open Fed Aura Mortgage Review</a>, '
+        '<ol><li><a href="https://demo-route-5.apps.example.com/gen-ai-studio/playground/llm?agentProfileId=e60210f0-e0d4-41ce-8146-f239c61281ce">Open Fed Aura Mortgage Review</a>, '
         'or choose <strong>Settings → Load agent → Fed Aura Mortgage Review</strong> in <code>llm</code>.</li>'
         '<li>In <strong>Settings → MCP</strong>, confirm <code>llm-mortgage</code> is checked and the header '
         'shows <strong>2 tools enabled</strong>. The saved agent selects <code>mortgage_loan_scoring</code> '
@@ -1359,7 +1359,7 @@ def mortgage_demo() -> str:
     }
     links = " · ".join(f'<a href="{base}{name}">{label}</a>' for name, label in files.items())
     evidence = "../../../wiki/observations/mortgage-3730-ogx-20261202.json"
-    console = "https://console-openshift-console.apps.ocp.7r8vt.sandbox3636.opentlc.com/k8s/ns/llm"
+    console = "https://demo-route-4.apps.example.com/k8s/ns/llm"
     commands = """# From the rhoai-poc-super-guide directory, using the existing Sandbox, OGX and PoC MCP gateway.
 DEMO=manifests/mortgage-3730
 oc -n llm get sandbox agent-sandbox

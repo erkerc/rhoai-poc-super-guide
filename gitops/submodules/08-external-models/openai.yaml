@@ -1,0 +1,69 @@
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalProvider
+metadata:
+  name: openai-provider
+  namespace: llm
+spec:
+  provider: openai
+  endpoint: api.openai.com
+  auth:
+    type: apikey
+    secretRef:
+      name: openai-api-key
+---
+# Standard OpenAI Chat Completions (translated — enforces MaaS token rate limits & NeMo Guardrails)
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gpt-4o
+  namespace: llm
+spec:
+  externalProviderRefs:
+    - ref:
+        name: openai-provider
+      targetModel: gpt-4o
+      apiFormat: openai-chat
+      path: /v1/chat/completions
+      weight: 100
+---
+# OpenAI Responses API Native Passthrough (Tech Preview — OpenAI Codex & Responses SDK)
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gpt-4o-responses
+  namespace: llm
+spec:
+  modelName: gpt-4o-responses
+  externalProviderRefs:
+    - ref:
+        name: openai-provider
+      targetModel: gpt-4o
+      apiFormat: openai-responses
+      path: /v1/responses
+      weight: 100
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gpt-4o
+  namespace: llm
+  annotations:
+    openshift.io/display-name: OpenAI GPT-4o (External)
+    opendatahub.io/genai-use-case: chat
+spec:
+  modelRef:
+    kind: ExternalModel
+    name: gpt-4o
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gpt-4o-responses
+  namespace: llm
+  annotations:
+    openshift.io/display-name: OpenAI GPT-4o Responses (Passthrough)
+    opendatahub.io/genai-use-case: agents
+spec:
+  modelRef:
+    kind: ExternalModel
+    name: gpt-4o-responses

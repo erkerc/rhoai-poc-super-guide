@@ -1,10 +1,10 @@
 # Red Hat AI Enterprise PoC — Kustomize GitOps Repository
 
-> **Interactive HTML Guide:** Open `gitops-guide.html` in any browser for the full interactive step-by-step GitOps & Kustomize walkthrough covering platform operators, all 7 modular PoC submodule installations, and Argo CD sync waves.
+> **Interactive HTML Guide:** Open `gitops-guide.html` in any browser for the full interactive step-by-step GitOps & Kustomize walkthrough covering platform operators, all 8 modular PoC submodule installations, and Argo CD sync waves.
 
 Declarative, **idempotent** Kustomize repository to install Red Hat OpenShift AI 3.5+ and all
 required & optional dependent operators, verify every inter-operator dependency, and deploy all
-7 modular PoC capabilities (`MaaS`, `GPU`, `MCP`, `Agents`, `MLflow`, `EvalHub`, `Workbenches`).
+8 modular PoC capabilities (`MaaS`, `GPU`, `MCP`, `Agents`, `MLflow`, `EvalHub`, `Workbenches`, `External Models`).
 
 ## Quick Start
 
@@ -67,6 +67,7 @@ kustomize build overlays/custom
 | `submodules/05-mlflow/` | Managed `MLflow` CR (minimal SQLite PoC / S3 ready) | `oc apply -k submodules/05-mlflow` |
 | `submodules/06-evalhub/` | TrustyAI `EvalHub` CR + tenant namespace | `oc apply -k submodules/06-evalhub` |
 | `submodules/07-workbenches/` | Data Science Project + JupyterLab `Notebook` CR | `oc apply -k submodules/07-workbenches` |
+| `submodules/08-external-models/` | Native `ExternalProvider` + `ExternalModel` (OpenAI, Claude, API Passthrough) + MaaS Governance | `oc apply -k submodules/08-external-models` |
 
 ## OdhDashboardConfig UI Features (Enabled by Default, Overridable)
 

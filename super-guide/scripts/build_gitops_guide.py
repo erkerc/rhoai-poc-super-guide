@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build G0: GitOps & Kustomize Automation Guide (Platform Operators + All 7 PoC Submodules).
+"""Build G0: GitOps & Kustomize Automation Guide (Platform Operators + All 8 PoC Submodules).
 
 Generates:
   1. deliverables/rhoai-poc-super-guide/guides/gitops-kustomize-runbook.html
@@ -65,7 +65,7 @@ SVG_GITOPS_TOPO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 34
   <text x="115" y="16" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="10" font-weight="700" fill="#666666">1 · PARAMETERS</text>
   <text x="345" y="16" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="10" font-weight="700" fill="#a60000">2 · OPERATOR OVERLAYS</text>
   <text x="575" y="16" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="10" font-weight="700" fill="#151515">3 · PLATFORM ENGINE</text>
-  <text x="805" y="16" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="10" font-weight="700" fill="#2e6b24">4 · SUBMODULES (01..07)</text>
+  <text x="805" y="16" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="10" font-weight="700" fill="#2e6b24">4 · SUBMODULES (01..08)</text>
 
   <line x1="214" y1="88" x2="246" y2="88" stroke="#ee0000" stroke-width="1.8" marker-end="url(#arr-g2)"/>
   <line x1="214" y1="196" x2="246" y2="196" stroke="#4d4d4f" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-g1)"/>
@@ -117,11 +117,11 @@ SVG_GITOPS_TOPO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 34
     <text x="576" y="203" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#c7c7c7">or Argo CD Sync Waves</text>
   </g>
 
-  <g class="arch-node" data-title="Serving &amp; GPU Submodules (01 &amp; 02)" data-sub="oc apply -k submodules/01-maas &amp; 02-gpu" data-tip="01-maas deploys GatewayClass, maas-default-gateway, OPT-125M simulator &amp; governance. 02-gpu deploys L40S 48GB HardwareProfile, CephFS RWX PVC, HF download Job, and Qwen3.8-27B-NVFP4 with prefix-caching/hermes/qwen3.">
+  <g class="arch-node" data-title="Serving &amp; External LLM Submodules (01, 02 &amp; 08)" data-sub="oc apply -k submodules/01-maas, 02-gpu &amp; 08-external-models" data-tip="01-maas deploys GatewayClass, maas-default-gateway, OPT-125M simulator &amp; governance. 02-gpu deploys L40S 48GB HardwareProfile, CephFS RWX PVC &amp; Qwen3.8. 08-external-models exposes OpenAI &amp; Anthropic Claude via native ExternalProvider/ExternalModel + API passthrough.">
     <rect x="708" y="34" width="196" height="66" rx="6" fill="#ffffff" stroke="#3e8635" stroke-width="1.5"/>
-    <text x="806" y="56" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="11.5" font-weight="700" fill="#151515">01-maas · 02-gpu</text>
-    <text x="806" y="74" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#2e6b24">Gateway · L40S · Qwen3.8</text>
-    <text x="806" y="90" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9" fill="#4d4d4f">Steps 05 &amp; 06</text>
+    <text x="806" y="56" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="11.5" font-weight="700" fill="#151515">01-maas · 02-gpu · 08-ext</text>
+    <text x="806" y="74" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#2e6b24">MaaS · Qwen · OpenAI/Claude</text>
+    <text x="806" y="90" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9" fill="#4d4d4f">Steps 05, 06 &amp; 12</text>
   </g>
 
   <g class="arch-node" data-title="Agentic &amp; MCP Submodules (03 &amp; 04)" data-sub="oc apply -k submodules/03-mcp &amp; 04-agents" data-tip="03-mcp deploys signed Red Hat openshift-mcp-server-rhel9 MCPServer CR. 04-agents deploys NemoGuardrails CR with config.yaml + Colang input rails.">
@@ -138,10 +138,10 @@ SVG_GITOPS_TOPO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 34
     <text x="806" y="254" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9" fill="#4d4d4f">Steps 09, 10 &amp; 11</text>
   </g>
 
-  <g class="arch-node" data-title="Standalone GitOps Folder (gitops/)" data-sub="Ready for GitHub / GitLab / Gitea &amp; Argo CD" data-tip="All 10 Kustomize directories (3 overlays + 7 submodules) are validated with kustomize build inside this unified repository.">
+  <g class="arch-node" data-title="Standalone GitOps Folder (gitops/)" data-sub="Ready for GitHub / GitLab / Gitea &amp; Argo CD" data-tip="All 11 Kustomize directories (3 overlays + 8 submodules) are validated with kustomize build inside this unified repository.">
     <rect x="16" y="282" width="888" height="44" rx="6" fill="#f2f2f2" stroke="#151515" stroke-width="1.4"/>
     <text x="460" y="302" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="12" font-weight="700" fill="#151515">gitops/ — Push rhoai-poc-super-guide to GitHub (erkerc) for OpenShift GitOps</text>
-    <text x="460" y="318" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#4d4d4f">3 Overlays + 7 Submodules + Idempotent Scripts + Parameterized versions.env + Live-Verified on OCP 4.22.22</text>
+    <text x="460" y="318" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#4d4d4f">3 Overlays + 8 Submodules + Idempotent Scripts + Parameterized versions.env + Live-Verified on OCP 4.22.22</text>
   </g>
 </svg>"""
 
@@ -185,12 +185,12 @@ SVG_ARGOCD = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 220" ro
     <text x="576" y="136" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#4d4d4f">MLflow before EvalHub</text>
   </g>
 
-  <g class="arch-node" data-title="Sync Wave 3: Agentic, Eval &amp; IDE Submodules" data-sub="03-mcp · 04-agents · 06-evalhub · 07-workbenches" data-tip="Deploys MCPServer, NeMo Guardrails, EvalHub (pointing at MLflow), and Workbenches with RWX CephFS storage.">
+  <g class="arch-node" data-title="Sync Wave 3: Agentic, Eval, IDE &amp; External LLMs" data-sub="03-mcp · 04-agents · 06-evalhub · 07-workbenches · 08-external-models" data-tip="Deploys MCPServer, NeMo Guardrails, EvalHub (pointing at MLflow), Workbenches, and External Models (OpenAI &amp; Claude via MaaS).">
     <rect x="708" y="48" width="196" height="120" rx="6" fill="#151515" stroke="#ee0000" stroke-width="1.6"/>
     <rect x="708" y="48" width="196" height="24" rx="6" fill="#4d4d4f"/>
     <text x="806" y="64" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="10.5" font-weight="700" fill="#ffffff">Sync Wave 3 · Apps</text>
-    <text x="806" y="96" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="12" font-weight="700" fill="#ffffff">03 · 04 · 06 · 07</text>
-    <text x="806" y="116" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#f56e6e">MCP · Agents · Eval · IDE</text>
+    <text x="806" y="96" text-anchor="middle" font-family="Red Hat Display, sans-serif" font-size="12" font-weight="700" fill="#ffffff">03 · 04 · 06 · 07 · 08</text>
+    <text x="806" y="116" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#f56e6e">MCP · Agents · Eval · Ext</text>
     <text x="806" y="136" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="9.5" fill="#c7c7c7">Fully Declarative</text>
   </g>
 </svg>"""
@@ -204,7 +204,8 @@ git log --oneline -n 8
 # Validate every Kustomize overlay & submodule locally before touching a cluster
 for d in overlays/poc-minimal overlays/poc-gpu-full overlays/custom \\
          submodules/01-maas submodules/02-gpu submodules/03-mcp \\
-         submodules/04-agents submodules/05-mlflow submodules/06-evalhub submodules/07-workbenches; do
+         submodules/04-agents submodules/05-mlflow submodules/06-evalhub \\
+         submodules/07-workbenches submodules/08-external-models; do
   kustomize build "$d" >/dev/null && echo "KUSTOMIZE PASS: $d"
 done"""
 
@@ -345,6 +346,27 @@ oc apply -k submodules/07-workbenches
 # Verify Workbench pod (2/2: workbench + auto-injected kube-rbac-proxy + CA bundle)
 oc get pods -n poc-workbench"""
 
+CMD_SUB_08_EXTERNAL_MODELS = """cd gitops
+
+# 1. Apply OpenAI & Anthropic Claude ExternalProvider, ExternalModel, MaaSModelRef & Governance
+oc apply -k submodules/08-external-models
+
+# 2. Inject real provider API keys out-of-band (keep real keys out of Git!)
+#    CRITICAL: Secrets MUST keep label inference.llm-d.ai/ipp-managed=true
+oc create secret generic openai-api-key \\
+  --from-literal=api-key="${OPENAI_UPSTREAM_KEY}" \\
+  -n llm --dry-run=client -o yaml | oc apply -f -
+oc label secret openai-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
+
+oc create secret generic anthropic-api-key \\
+  --from-literal=api-key="${ANTHROPIC_UPSTREAM_KEY}" \\
+  -n llm --dry-run=client -o yaml | oc apply -f -
+oc label secret anthropic-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
+
+# 3. Verify ExternalProvider, ExternalModel, MaaSModelRef & auto-created Istio egress
+oc get externalprovider,externalmodel,maasmodelref -n llm
+oc get service,httproute,serviceentry,destinationrule -n llm"""
+
 YAML_ARGOCD_APP = """# Example OpenShift GitOps (Argo CD) Application pointing at erkerc/rhoai-poc-super-guide
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -395,12 +417,12 @@ def build_sections() -> str:
     parts.append(
         '<section id="arch">'
         + sec_head("__ICO_STD_ARCHITECT__", "GitOps Architecture", "Kustomize Repository, Overlays &amp; Modular Submodules")
-        + '<p class="lede">Kustomize overlays &amp; 7 modular PoC packages in <code>gitops/</code>. Need manual CLI? See <a href="platform-operators-runbook.html"><strong>Module 00</strong></a>.</p>'
+        + '<p class="lede">Kustomize overlays &amp; 8 modular PoC packages in <code>gitops/</code>. Need manual CLI? See <a href="platform-operators-runbook.html"><strong>Module 00</strong></a>.</p>'
         + pt.arch_diagram(
             "Diagram 01 · gitops/ Kustomize Overlay &amp; Submodule Topology",
             SVG_GITOPS_TOPO,
             "Kustomize GitOps Repository",
-            "3 Overlays + 7 Submodules",
+            "3 Overlays + 8 Submodules",
             "Hover any block to inspect how versions.env, optional components, and submodules fit together.",
         )
         + pt.arch_diagram(
@@ -417,9 +439,9 @@ def build_sections() -> str:
 
     parts.append(
         '<section id="step1" data-step="s1">'
-        + sec_head("__ICO_COMP_PLUGIN__", "Step 01 · Repo &amp; Local Build", "Inspect gitops/ &amp; Validate All 10 Kustomize Packages", "s1")
-        + '<p class="lede">Verify all 3 overlays and 7 submodules render with <code>kustomize build</code>.</p>'
-        + pt.fold_code("Inspect git history &amp; validate all 3 overlays + 7 submodules locally", CMD_REPO_INSPECT, "Bash / Kustomize")
+        + sec_head("__ICO_COMP_PLUGIN__", "Step 01 · Repo &amp; Local Build", "Inspect gitops/ &amp; Validate All 11 Kustomize Packages", "s1")
+        + '<p class="lede">Verify all 3 overlays and 8 submodules render with <code>kustomize build</code>.</p>'
+        + pt.fold_code("Inspect git history &amp; validate all 3 overlays + 8 submodules locally", CMD_REPO_INSPECT, "Bash / Kustomize")
         + pt.fold_note(
             "Complete Directory Map of gitops/",
             """<table class="tbl">
@@ -429,7 +451,7 @@ def build_sections() -> str:
                 <tr><td><code>operators/required/*</code></td><td>Core 7 operators + operands + <code>odh-dashboard-config.yaml</code></td><td>Patched by <code>overlays/custom/patches/*</code></td></tr>
                 <tr><td><code>operators/optional/*</code></td><td>5 Kustomize Components (<code>nfd</code>, <code>nvidia-gpu</code>, <code>jobset</code>, <code>kueue</code>, <code>servicemesh3</code>)</td><td>Toggled in <code>versions.env</code></td></tr>
                 <tr><td><code>overlays/{poc-minimal,poc-gpu-full,custom}</code></td><td>Preset and generated operator installation overlays</td><td><code>oc apply -k overlays/&lt;name&gt;</code></td></tr>
-                <tr><td><code>submodules/01-maas..07-workbenches</code></td><td>7 modular PoC capability Kustomize packages with per-module <code>README.md</code></td><td>Applied independently in Steps 05–11</td></tr>
+                <tr><td><code>submodules/01-maas..08-external-models</code></td><td>8 modular PoC capability Kustomize packages with per-module <code>README.md</code></td><td>Applied independently in Steps 05–12</td></tr>
               </tbody>
             </table>""",
             kind="info",
@@ -521,11 +543,19 @@ def build_sections() -> str:
         + '</section>'
     )
 
+    parts.append(
+        '<section id="step12" data-step="s12">'
+        + sec_head("__ICO_STD_ORCHESTRATION__", "Step 12 · Submodule 08", "Expose External Models: OpenAI &amp; Claude (submodules/08-external-models)", "s12")
+        + '<p class="lede">Deploy native <code>ExternalProvider</code> + <code>ExternalModel</code> CRs for OpenAI &amp; Claude with API passthrough and inject provider keys out-of-band.</p>'
+        + pt.fold_code("Deploy &amp; verify submodules/08-external-models", CMD_SUB_08_EXTERNAL_MODELS, "Bash / Kustomize")
+        + '</section>'
+    )
+
     parts.append(phase_band("Phase 3 · OpenShift GitOps (Argo CD)", "Continuous Reconciliation with Sync Waves", "~5 min"))
 
     parts.append(
-        '<section id="step12" data-step="s12">'
-        + sec_head("__ICO_STD_AUTOMATION__", "Step 12 · Argo CD", "Reconcile Platform &amp; Submodules via OpenShift GitOps", "s12")
+        '<section id="step13" data-step="s13">'
+        + sec_head("__ICO_STD_AUTOMATION__", "Step 13 · Argo CD", "Reconcile Platform &amp; Submodules via OpenShift GitOps", "s13")
         + '<p class="lede">Attach Argo CD Applications to <code>erkerc/rhoai-poc-super-guide</code>.</p>'
         + pt.fold_code("Argo CD Application manifests (Operators + Submodules)", YAML_ARGOCD_APP, "YAML")
         + '</section>'
@@ -548,13 +578,14 @@ def main() -> None:
         ("step9", "09", "Sub 05 · MLflow"),
         ("step10", "10", "Sub 06 · EvalHub"),
         ("step11", "11", "Sub 07 · Workbench"),
-        ("step12", "12", "Argo CD Sync"),
+        ("step12", "12", "Sub 08 · Ext LLMs"),
+        ("step13", "13", "Argo CD Sync"),
     ]
 
     badges_html = (
         '<span class="chip v">Live-Tested (OCP 4.22.22)</span>'
         '<span class="chip d">Kustomize + GitOps</span>'
-        '<span class="chip d">3 Overlays · 7 Submodules</span>'
+        '<span class="chip d">3 Overlays · 8 Submodules</span>'
         '<span class="chip dark">Guide G0 · Automation</span>'
     )
 
@@ -563,7 +594,7 @@ def main() -> None:
         (
             "<ul>"
             "<li><strong>Platform Overlays:</strong> <code>gitops/overlays/poc-minimal</code>, <code>gitops/overlays/poc-gpu-full</code>, and parameterized <code>gitops/overlays/custom</code> (generated from <code>versions.env</code>).</li>"
-            "<li><strong>All 7 Submodule Packages:</strong> <code>gitops/submodules/01-maas</code> through <code>gitops/submodules/07-workbenches</code> — each independently applicable via <code>oc apply -k</code> or Argo CD.</li>"
+            "<li><strong>All 8 Submodule Packages:</strong> <code>gitops/submodules/01-maas</code> through <code>gitops/submodules/08-external-models</code> — each independently applicable via <code>oc apply -k</code> or Argo CD.</li>"
             "<li><strong>Standalone Copy:</strong> Also saved directly at <code>gitops/gitops-guide.html</code>.</li>"
             "</ul>"
         ),
@@ -573,7 +604,7 @@ def main() -> None:
 
     pt.render_subguide(
         module_id="gitops",
-        page_title="GitOps & Kustomize Automation Guide (Platform + 7 PoC Submodules)",
+        page_title="GitOps & Kustomize Automation Guide (Platform + 8 PoC Submodules)",
         eyebrow="Red Hat OpenShift AI 3.5 · Dedicated GitOps & Kustomize Guide (G0)",
         h1="GitOps & Kustomize Automation Guide",
         subtitle="Kustomize overlays, versions.env channel selection, and modular PoC submodules in gitops/.",
@@ -587,7 +618,7 @@ def main() -> None:
             ("ICO_COMP_PLUGIN", "Kustomize v5"),
             ("ICO_STD_AUTOMATION", "Argo CD / GitOps"),
             ("ICO_COMP_OPERATOR", "3 Operator Overlays"),
-            ("ICO_STD_CLUSTER", "7 Submodules"),
+            ("ICO_STD_CLUSTER", "8 Submodules"),
         ],
         verified_html=verified_html,
         sections_html=build_sections(),

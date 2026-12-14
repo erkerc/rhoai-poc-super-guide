@@ -2,8 +2,8 @@
 
 End-to-end, live-verified (OpenShift `4.22` / RHOAI `3.5.4` / RHCL `1.5.0`) proof-of-concept toolkit combining:
 
-- **[`super-guide/`](super-guide/index.html)** — Offline, Red Hat–branded interactive HTML PoC Super Guide (Hub + 9 modules with syntax-highlighted YAML/CLI drawers, 1-click Copy, and interactive SVG diagrams).
-- **[`gitops/`](gitops/README.md)** — Declarative Kustomize repository with parameterized operator channels (`versions.env`), idempotent wave-ordered install & dependency-gate scripts, 3 operator overlays, all 7 modular PoC submodule packages, and Argo CD sync-wave manifests.
+- **[`super-guide/`](super-guide/index.html)** — Offline, Red Hat–branded interactive HTML PoC Super Guide (Hub + 10 modules with syntax-highlighted YAML/CLI drawers, 1-click Copy, and interactive SVG diagrams).
+- **[`gitops/`](gitops/README.md)** — Declarative Kustomize repository with parameterized operator channels (`versions.env`), idempotent wave-ordered install & dependency-gate scripts, 3 operator overlays, all 8 modular PoC submodule packages, and Argo CD sync-wave manifests.
 
 ---
 
@@ -23,7 +23,8 @@ End-to-end, live-verified (OpenShift `4.22` / RHOAI `3.5.4` / RHCL `1.5.0`) proo
 │   │   ├── agent-management-runbook.html     # 04 · GenAI Playground, OGX & NeMo Guardrails
 │   │   ├── mlflow-runbook.html               # 05 · Managed MLflow 3.14 & Model Registry
 │   │   ├── evalhub-runbook.html              # 06 · EvalHub v0.3, LMEval, Garak & GuideLLM
-│   │   └── workbenches-runbook.html          # 07 · Workbenches, Custom Images & CA Trust
+│   │   ├── workbenches-runbook.html          # 07 · Workbenches, Custom Images & CA Trust
+│   │   └── external-models-runbook.html      # 08 · External Models (OpenAI, Claude & Cloud LLMs)
 │   ├── maas-guide/
 │   │   └── maas-poc-runbook.html             # 01 · Canonical MaaS Gateway & Governance Runbook
 │   ├── manifests/              # Standalone module manifests
@@ -35,7 +36,7 @@ End-to-end, live-verified (OpenShift `4.22` / RHOAI `3.5.4` / RHCL `1.5.0`) proo
     ├── operators/              # Required (7) + Optional (5 Kustomize Components)
     ├── overlays/               # poc-minimal, poc-gpu-full, custom
     ├── scripts/                # configure.sh, apply-idempotent.sh, verify-deps.sh
-    └── submodules/             # 01-maas .. 07-workbenches (oc apply -k ready)
+    └── submodules/             # 01-maas .. 08-external-models (oc apply -k ready)
 ```
 
 ---
@@ -66,6 +67,7 @@ oc apply -k submodules/04-agents
 oc apply -k submodules/05-mlflow     # Always apply 05-mlflow before 06-evalhub
 oc apply -k submodules/06-evalhub
 oc apply -k submodules/07-workbenches
+oc apply -k submodules/08-external-models   # OpenAI & Anthropic Claude via MaaS (inject keys out-of-band)
 ```
 *(See [`gitops/README.md`](gitops/README.md) for Submodule `01-maas` domain substitution, Authorino TLS, and Argo CD `Application` sync waves.)*
 
@@ -76,7 +78,7 @@ oc apply -k submodules/07-workbenches
 Requires Python 3 (with `beautifulsoup4` and `pyyaml`), Node.js (`node --check`), and `kustomize`:
 
 ```bash
-# Rebuild all 9 Super Guide HTML pages & sync gitops/gitops-guide.html
+# Rebuild all 10 Super Guide HTML pages & sync gitops/gitops-guide.html
 for s in \
   super-guide/scripts/build_hub.py \
   super-guide/scripts/build_operators_guide.py \
@@ -86,16 +88,17 @@ for s in \
   super-guide/scripts/build_agent_guide.py \
   super-guide/scripts/build_mlflow_guide.py \
   super-guide/scripts/build_evalhub_guide.py \
-  super-guide/scripts/build_workbenches_guide.py; do
+  super-guide/scripts/build_workbenches_guide.py \
+  super-guide/scripts/build_external_models_guide.py; do
   python3 "$s" || exit 1
 done
 
-# Validate all 10 Kustomize packages
+# Validate all 11 Kustomize packages
 for d in \
   gitops/overlays/poc-minimal gitops/overlays/poc-gpu-full gitops/overlays/custom \
   gitops/submodules/01-maas gitops/submodules/02-gpu gitops/submodules/03-mcp \
   gitops/submodules/04-agents gitops/submodules/05-mlflow gitops/submodules/06-evalhub \
-  gitops/submodules/07-workbenches; do
+  gitops/submodules/07-workbenches gitops/submodules/08-external-models; do
   kustomize build "$d" >/dev/null && echo "PASS: $d"
 done
 ```

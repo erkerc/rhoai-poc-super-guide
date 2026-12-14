@@ -1,0 +1,55 @@
+# Both MaaSSubscription AND MaaSAuthPolicy are required in models-as-a-service
+# before MaaSModelRef transitions from Pending (NoPairingFound) -> Ready.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: external-models-tier
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: External Models PoC Tier (OpenAI & Claude)
+spec:
+  owner:
+    groups:
+      - name: system:authenticated
+  priority: 20
+  tokenMetadata:
+    organizationId: poc-demo
+    costCenter: cc-external-llms
+  modelRefs:
+    - name: gpt-4o
+      namespace: llm
+      tokenRateLimits:
+        - limit: 20000
+          window: 1h
+    - name: gpt-4o-responses
+      namespace: llm
+      tokenRateLimits:
+        - limit: 20000
+          window: 1h
+    - name: claude-sonnet
+      namespace: llm
+      tokenRateLimits:
+        - limit: 20000
+          window: 1h
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: external-models-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: External Models Access Policy
+spec:
+  meteringMetadata:
+    organizationId: poc-demo
+    costCenter: cc-external-llms
+  subjects:
+    groups:
+      - name: system:authenticated
+  modelRefs:
+    - name: gpt-4o
+      namespace: llm
+    - name: gpt-4o-responses
+      namespace: llm
+    - name: claude-sonnet
+      namespace: llm

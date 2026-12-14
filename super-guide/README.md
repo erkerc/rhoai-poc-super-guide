@@ -5,7 +5,7 @@ Open [`index.html`](index.html) in any browser. All pages are self-contained and
 - **Module 00 (`guides/platform-operators-runbook.html`)** — Direct `oc` CLI & Console-importable YAML operator installation (zero wrapper scripts).
 - **Guide G0 (`guides/gitops-kustomize-runbook.html`)** — Dedicated GitOps & Kustomize automation guide for `../gitops/`.
 - **Module 01 (`maas-guide/maas-poc-runbook.html`)** — Canonical Models-as-a-Service (MaaS) runbook.
-- **Modules 02–07 (`guides/`)** — GPU Management & Qwen3.8, MCP Management, Agent Management & Guardrails, MLflow & Model Registry, EvalHub & GuideLLM, and Workbenches.
+- **Modules 02–08 (`guides/`)** — GPU Management & Qwen3.8, MCP Management, Agent Management & Guardrails, MLflow & Model Registry, EvalHub & GuideLLM, Workbenches, and External Models (OpenAI, Anthropic Claude & Cloud LLMs with Multi-Provider API Passthrough).
 
 ## Rebuild the Guide
 
