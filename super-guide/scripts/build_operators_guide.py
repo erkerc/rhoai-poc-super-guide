@@ -715,7 +715,7 @@ spec:
   source: redhat-operators
   sourceNamespace: openshift-marketplace"""
 
-YAML_RHOAI_SUB = """# Red Hat OpenShift AI 3.5.4 (WARNING: 'stable' still tracks 2.25.x! Use stable-3.5 / stable-3.x / eus-3.5)
+YAML_RHOAI_SUB = """# Red Hat OpenShift AI 3.6.0 GA (WARNING: 'stable' still tracks 2.25.x! Use stable-3.6 / stable-3.5 / stable-3.x / eus-3.5)
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -734,13 +734,19 @@ metadata:
   name: rhods-operator
   namespace: redhat-ods-operator
 spec:
-  channel: stable-3.5
+  channel: stable-3.6
   installPlanApproval: Automatic
   name: rhods-operator
   source: redhat-operators
   sourceNamespace: openshift-marketplace"""
 
-YAML_DSCI_DSC = """# Apply AFTER rhods-operator CSV reaches Succeeded (use oc apply --server-side --force-conflicts -f - if default-dsci exists)
+YAML_DSCI_DSC = """# RHOAI 3.6+ DataScienceCluster v3 API (storage version; v2 deprecated, v1 retired!)
+# Apply AFTER rhods-operator CSV reaches Succeeded (use oc apply --server-side --force-conflicts -f -)
+# Breaking changes vs DSC v2 (RHOAI 3.5):
+#   dashboard.managementState -> dashboard.standard.managementState (+ dashboard.maasPortal)
+#   modelregistry             -> aiHub (instancesNamespace)
+#   feastoperator             -> data.featureStore + data.dataRegistry
+#   trainingoperator, llamastackoperator, kserve.wva -> REMOVED in v3
 apiVersion: dscinitialization.opendatahub.io/v2
 kind: DSCInitialization
 metadata:
@@ -758,12 +764,15 @@ spec:
   trustedCABundle:
     managementState: Managed
 ---
-apiVersion: datasciencecluster.opendatahub.io/v2
+apiVersion: datasciencecluster.opendatahub.io/v3
 kind: DataScienceCluster
 metadata:
   name: default-dsc
 spec:
   components:
+    aiHub:
+      managementState: Managed
+      instancesNamespace: rhoai-model-registries
     aigateway:
       managementState: Managed
       modelsAsAService:
@@ -771,9 +780,15 @@ spec:
     aipipelines:
       managementState: Managed
     dashboard:
-      managementState: Managed
-    feastoperator:
-      managementState: Removed
+      standard:
+        managementState: Managed
+      maasPortal:
+        managementState: Removed
+    data:
+      featureStore:
+        managementState: Removed
+      dataRegistry:
+        managementState: Removed
     kserve:
       managementState: Managed
       nim:
@@ -786,9 +801,6 @@ spec:
       managementState: Managed
     mlflowoperator:
       managementState: Managed
-    modelregistry:
-      managementState: Managed
-      registriesNamespace: rhoai-model-registries
     ogx:
       managementState: Managed
     ray:
@@ -796,8 +808,6 @@ spec:
     sparkoperator:
       managementState: Removed
     trainer:
-      managementState: Removed
-    trainingoperator:
       managementState: Removed
     trustyai:
       managementState: Managed
@@ -807,10 +817,23 @@ spec:
           permitOnline: deny
     workbenches:
       managementState: Managed
-      workbenchNamespace: rhods-notebooks"""
+      workbenchNamespace: rhods-notebooks
+      workbenchesV2:
+        managementState: Removed"""
 
-YAML_DASHBOARD_CONFIG = """# Apply AFTER DataScienceCluster creates odh-dashboard-config (server-side patch preserves notebookController)
-# Customize any boolean below to override defaults for your PoC.
+CMD_RHAI_CLI_UPGRADE = """# Mandatory pre-upgrade check BEFORE upgrading an existing RHOAI 3.5 cluster to 3.6:
+# Detects v1 DSC storage versions, active trainingoperator, and removed kserve.wva!
+podman run --rm -it --entrypoint /bin/bash registry.redhat.io/rhoai/rhai-cli-rhel9:v3.6
+
+# Inside the rhai-cli container:
+export KUBECONFIG=/tmp/.kubeconfig
+oc login --token="<cluster-admin-token>" --server="<api-server-url>"
+/opt/rhai-cli/bin/rhai-cli lint --target-version 3.6.0
+# If platform.dsc.storage-version flags v1 in storedVersions, run:
+# /opt/rhai-cli/bin/rhai-cli migrate run --migration dsc.storage-version.migrate --target-version 3.6.0"""
+
+YAML_DASHBOARD_CONFIG = """# RHOAI 3.6 Dashboard UI Features (apply AFTER DataScienceCluster creates odh-dashboard-config)
+# Note: Connection verification (formerly connectionTest) is now GA and always enabled in 3.6.
 apiVersion: opendatahub.io/v1alpha
 kind: OdhDashboardConfig
 metadata:
@@ -830,6 +853,7 @@ spec:
     deploymentWizardYAMLViewer: true
     genAiTracing: true
     agentConfigManagement: true
+    genAiAgentDeployment: true
     projectRBAC: true
     agentsCatalog: true
     toolCalling: true
@@ -837,14 +861,17 @@ spec:
     genAiStudio: true
     automl: true
     trainingJobs: true
-    connectionTest: true
     externalModels: true
+    gpuaas: true
+    maasAuthPolicies: true
     mcpRegistry: true
     globalProjectPrompts: true
     roleManagement: true
     modelAsService: true
     guardrails: true
     mcpCatalog: true
+    workbenchesV2: false
+    featureStoreAdmin: false
     disableTracking: false
   genAiStudioConfig:
     aiAssetCustomEndpoints:
@@ -1026,19 +1053,17 @@ WIDGET_HTML = """
     <label style="display:flex;flex-direction:column;gap:4px;font:600 12px var(--font-display);color:var(--muted)">
       RHOAI Channel (rhods-operator)
       <select id="selRhoai" style="padding:6px 8px;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);color:var(--ink);font:500 12.5px var(--font-mono)">
-        <option value="stable-3.5" selected>stable-3.5 (3.5.4 · Recommended)</option>
-        <option value="stable-3.x">stable-3.x (3.5.4 · Rolling 3.x)</option>
-        <option value="eus-3.5">eus-3.5 (3.5.4 · 18-mo EUS)</option>
-        <option value="stable-3.4">stable-3.4 (3.4.6)</option>
-        <option value="beta">beta (3.6.0-ea.2 · EA)</option>
+        <option value="stable-3.6" selected>stable-3.6 (3.6.0 GA · Recommended)</option>
+        <option value="stable-3.x">stable-3.x (Rolling 3.x)</option>
+        <option value="stable-3.5">stable-3.5 (3.5.6 · Previous)</option>
+        <option value="eus-3.5">eus-3.5 (18-mo EUS)</option>
       </select>
     </label>
     <label style="display:flex;flex-direction:column;gap:4px;font:600 12px var(--font-display);color:var(--muted)">
       Connectivity Link (rhcl-operator)
       <select id="selRhcl" style="padding:6px 8px;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);color:var(--ink);font:500 12.5px var(--font-mono)">
-        <option value="stable-1.5" selected>stable-1.5 (v1.5.0 · Recommended)</option>
+        <option value="stable-1.5" selected>stable-1.5 (v1.5.1+ · Required for 3.6)</option>
         <option value="stable-1.4">stable-1.4 (v1.4.4)</option>
-        <option value="stable">stable (v1.4.3)</option>
       </select>
     </label>
     <label style="display:flex;flex-direction:column;gap:4px;font:600 12px var(--font-display);color:var(--muted)">
@@ -1203,8 +1228,8 @@ def build_sections() -> str:
                 <tr><td><code>cluster-observability-operator</code></td><td><code>redhat-operators</code></td><td>AllNamespaces</td><td><code>stable</code> (v1.5.5)</td><td><code>fast</code></td><td><span class="chip v">Required</span></td></tr>
                 <tr><td><code>loki-operator</code></td><td><strong><code>redhat-operators</code></strong></td><td>AllNamespaces</td><td><code>stable-6.7</code> (v6.7.0)</td><td><code>stable-6.6</code>, <code>stable-6.5</code></td><td><span class="chip v">Required</span></td></tr>
                 <tr><td><code>opentelemetry-product</code></td><td><code>redhat-operators</code></td><td>AllNamespaces</td><td><code>stable</code> (v0.158.0)</td><td>—</td><td><span class="chip v">Required</span></td></tr>
-                <tr><td><code>rhcl-operator</code></td><td><code>redhat-operators</code></td><td>AllNamespaces</td><td><code>stable-1.5</code> (v1.5.0)</td><td><code>stable-1.4</code> (v1.4.4), <code>stable</code></td><td><span class="chip v">Required</span></td></tr>
-                <tr><td><code>rhods-operator</code></td><td><code>redhat-operators</code></td><td>AllNamespaces</td><td><code>stable-3.5</code> (3.5.4)</td><td><code>stable-3.x</code>, <code>eus-3.5</code>, <code>beta</code></td><td><span class="chip v">Required</span></td></tr>
+                <tr><td><code>rhcl-operator</code></td><td><code>redhat-operators</code></td><td>AllNamespaces</td><td><code>stable-1.5</code> (<strong>v1.5.1+</strong>)</td><td><code>stable-1.4</code> (v1.4.4)</td><td><span class="chip v">Required</span></td></tr>
+                <tr><td><code>rhods-operator</code></td><td><code>redhat-operators</code></td><td>AllNamespaces</td><td><code>stable-3.6</code> (<strong>3.6.0 GA</strong>)</td><td><code>stable-3.x</code>, <code>stable-3.5</code>, <code>eus-3.5</code></td><td><span class="chip v">Required</span></td></tr>
                 <tr><td><code>nfd</code></td><td><code>redhat-operators</code></td><td><strong>OwnNamespace</strong></td><td><code>stable</code> (4.22.0)</td><td>—</td><td><span class="chip d">Optional (GPU)</span></td></tr>
                 <tr><td><code>gpu-operator-certified</code></td><td><code>certified-operators</code></td><td><strong>OwnNamespace</strong></td><td><code>v26.7</code> (v26.7.3)</td><td><code>v26.3</code>, <code>v25.10</code>, <code>v25.3</code></td><td><span class="chip d">Optional (GPU)</span></td></tr>
                 <tr><td><code>job-set</code></td><td><code>redhat-operators</code></td><td><strong>OwnNamespace</strong></td><td><code>stable-v1.0</code> (v1.0.1)</td><td>—</td><td><span class="chip d">Optional (Trainer)</span></td></tr>
@@ -1258,17 +1283,27 @@ def build_sections() -> str:
 
     parts.append(
         '<section id="step6" data-step="s6">'
-        + sec_head("__ICO_RH_AI__", "Step 06 · Wave 3 &amp; 4", "Red Hat OpenShift AI 3.5.4, DataScienceCluster &amp; Dashboard UI Features", "s6")
-        + '<p class="lede">Install RHOAI 3.5.4 (<code>stable-3.5</code>), DSCI/DSC v2, and 28 Dashboard UI flags.</p>'
-        + pt.fold_code("YAML 4A: RHOAI 3.5.4 Operator Subscription (channel: stable-3.5)", YAML_RHOAI_SUB, "YAML · Importable")
-        + pt.fold_code("YAML 4B: DSCInitialization + DataScienceCluster v2 (apply after rhods-operator CSV Succeeded)", YAML_DSCI_DSC, "YAML · Importable")
-        + pt.fold_code("YAML 4C: OdhDashboardConfig UI Features (enabled by default — edit booleans to override)", YAML_DASHBOARD_CONFIG, "YAML · Importable")
+        + sec_head("__ICO_RH_AI__", "Step 06 · Wave 3 &amp; 4", "Red Hat OpenShift AI 3.6.0 GA, DataScienceCluster v3 &amp; Dashboard UI", "s6")
+        + '<p class="lede">Install RHOAI 3.6.0 (<code>stable-3.6</code>), DSCI/DSC v3, and Dashboard UI flags (or run <code>rhai-cli</code> before upgrading 3.5 → 3.6).</p>'
+        + pt.fold_code("Pre-Upgrade Check (3.5 → 3.6 only): rhai-cli lint &amp; DSC storage-version migration", CMD_RHAI_CLI_UPGRADE, "Bash / podman")
+        + pt.fold_code("YAML 4A: RHOAI 3.6.0 GA Operator Subscription (channel: stable-3.6)", YAML_RHOAI_SUB, "YAML · Importable")
+        + pt.fold_code("YAML 4B: DSCInitialization + DataScienceCluster v3 (apply after rhods-operator CSV Succeeded)", YAML_DSCI_DSC, "YAML · Importable")
+        + pt.fold_code("YAML 4C: OdhDashboardConfig UI Features (RHOAI 3.6 defaults — edit booleans to override)", YAML_DASHBOARD_CONFIG, "YAML · Importable")
         + pt.fold_code("YAML 4D: User Workload Monitoring &amp; MaaS PostgreSQL + maas-db-config (for MaaS UI)", YAML_MAAS_PREREQS, "YAML · Importable")
         + pt.fold_note(
-            "Server-Side Apply Note for Existing OdhDashboardConfig",
-            "<p>Apply YAML 4C with <code>oc apply --server-side --force-conflicts -f -</code> (or merge into the existing <code>odh-dashboard-config</code> in Console) so existing <code>notebookController</code> and <code>hardwareProfileOrder</code> settings are preserved untouched.</p>",
+            "RHOAI 3.6 Platform Architecture Changes (DSC v3, NetworkPolicies, TLS &amp; Python Index)",
+            (
+                "<ul>"
+                "<li><strong>DSC v3 (<code>datasciencecluster.opendatahub.io/v3</code>):</strong> Recommended storage version in 3.6 (v2 deprecated via conversion webhook; v1 retired). Renamed paths: <code>dashboard.standard</code> / <code>dashboard.maasPortal</code>, <code>aiHub</code> (<code>instancesNamespace</code>), <code>data.featureStore</code> / <code>data.dataRegistry</code>. Removed: <code>trainingoperator</code>, <code>llamastackoperator</code>, <code>kserve.wva</code>.</li>"
+                "<li><strong>Operator-Managed NetworkPolicies (GA):</strong> All RHOAI 3.6 operands automatically reconcile least-privilege NetworkPolicies (CIS 5.3.2 / OCP 5.0 compliance) with zero manual setup.</li>"
+                "<li><strong>Central TLS Profile Consistency (GA):</strong> Supported RHOAI 3.6 components inherit the cluster TLS security profile (including post-quantum ML-KEM where supported) and restart if the profile cannot be read.</li>"
+                "<li><strong>Red Hat AI Monitoring Stack (GA):</strong> Prometheus + Tempo + Alertmanager + DSCI external export now GA; Loki-based MaaS showback replaces Prometheus metrics dashboard.</li>"
+                "<li><strong>Red Hat AI Python Index (3.6 path):</strong> Update custom pip/mirror URLs to <code>https://packages.redhat.com/api/pypi/public-rhai/rhoai/3.6/&lt;variant&gt;/simple/</code> (e.g. <code>cuda12.9-ubi9</code>).</li>"
+                "<li><strong>Server-Side Apply:</strong> Apply YAML 4C with <code>oc apply --server-side --force-conflicts -f -</code> so existing <code>notebookController</code> and <code>hardwareProfileOrder</code> settings stay intact.</li>"
+                "</ul>"
+            ),
             kind="info",
-            hint="Non-destructive patch",
+            hint="RHOAI 3.6 platform notes",
         )
         + '</section>'
     )
@@ -1306,8 +1341,10 @@ def build_sections() -> str:
         + '<tr data-cat="olm"><td><code>loki-operator</code> installs v0.12.0 alpha</td><td>Resolved from <code>community-operators</code></td><td>Pin <code>source: redhat-operators</code> and <code>channel: stable-6.7</code>.</td></tr>'
         + '<tr data-cat="olm"><td>CSV stuck <code>UnsupportedOperatorGroup</code></td><td>AllNamespaces OperatorGroup on OwnNamespace-only operator (LWS/JobSet/NFD/GPU)</td><td>Recreate OperatorGroup with <code>spec.targetNamespaces: [&lt;ns&gt;]</code>.</td></tr>'
         + '<tr data-cat="olm"><td>Console redirects NFD/GPU to <code>ClusterExtensions</code></td><td>OCP 4.21–4.22 OLMv1 catalog Technology Preview</td><td>Apply the OLMv0 YAML manifests via <code>oc apply -f -</code> or Console <strong>+ Import YAML</strong>.</td></tr>'
-        + '<tr data-cat="rhcl"><td><code>Kuadrant</code> stuck <code>MissingDependency</code></td><td>RHCL started before <code>GatewayClass/openshift-default</code> installed Istio CRDs</td><td>Ensure <code>GatewayClass/openshift-default</code> is Accepted, then <code>oc rollout restart deploy/kuadrant-operator-controller-manager -n kuadrant-system</code>.</td></tr>'
+        + '<tr data-cat="rhcl"><td><code>Kuadrant</code> stuck <code>MissingDependency</code> (policies fail open!)</td><td>RHCL started before Istio/GatewayClass CRDs existed — operator caches missing deps at startup and never retries</td><td>Ensure <code>GatewayClass/openshift-default</code> is Accepted, then <code>oc delete pod -n kuadrant-system -l app=kuadrant,control-plane=controller-manager</code> (include <code>app=kuadrant</code> so Limitador is not restarted).</td></tr>'
+        + '<tr data-cat="rhcl"><td>Long-running MaaS streams cut off after 45–50s on RHOAI 3.6</td><td>RHOAI 3.6 enables <code>maas-telemetry</code> by default; RHCL <code>1.5.0</code> rewrites wasm EnvoyFilter repeatedly, draining Envoy listeners</td><td>Upgrade Red Hat Connectivity Link to <strong><code>1.5.1</code> or later</strong> on channel <code>stable-1.5</code>.</td></tr>'
         + '<tr data-cat="rhcl"><td><code>kuadrant-operator-controller-manager</code> crash-loops (exit 137)</td><td>Default 200m CPU limit starves liveness probe</td><td>Patch <code>Subscription/rhcl-operator</code> limits to <code>1</code> CPU / <code>1Gi</code> RAM.</td></tr>'
+        + '<tr data-cat="rhoai"><td><code>aiHub</code> resets to <code>Removed</code> after 3.5 → 3.6 upgrade</td><td>OLM briefly serves DSC v3 with conversion=None while 3.5 operator writes v2</td><td>Run <code>rhai-cli lint --target-version 3.6.0</code> pre-upgrade and restore <code>spec.components.aiHub.managementState: Managed</code> in DSC v3 if reset.</td></tr>'
         + '<tr data-cat="gpu"><td><code>ClusterPolicy</code> invalid: <code>spec.daemonsets: Required value</code></td><td>NVIDIA GPU Operator <code>v26.7.3</code> requires <code>spec.daemonsets</code></td><td>Include <code>daemonsets.updateStrategy: RollingUpdate</code> (see YAML 3C above).</td></tr>'
         + '<tr data-cat="gpu"><td>GPU Operator pods blocked by PodSecurity Admission</td><td>Namespace lacks <code>privileged</code> PSA labels</td><td>Label <code>nvidia-gpu-operator</code> with enforce/audit/warn=<code>privileged</code>.</td></tr>'
         + '<tr data-cat="rhoai"><td>EvalHub fails with <code>mlflow_required_for_experiment</code></td><td>RHOAIENG-67534: EvalHub created before MLflow CR</td><td>Create <code>MLflow/mlflow</code> before <code>EvalHub/evalhub</code> and set <code>MLFLOW_TRACKING_URI</code>.</td></tr>'
@@ -1327,14 +1364,14 @@ def main() -> None:
         ("step3", "03", "Wave 1 Foundation"),
         ("step4", "04", "Wave 2 RHCL 1.5"),
         ("step5", "05", "Optional Operators"),
-        ("step6", "06", "RHOAI 3.5 & UI Flags"),
+        ("step6", "06", "RHOAI 3.6 & DSC v3"),
         ("step7", "07", "Verify Dependencies"),
         ("troubleshooting", "TS", "Troubleshooting"),
     ]
 
     badges_html = (
-        '<span class="chip v">Live-Tested (OCP 4.22.22)</span>'
-        '<span class="chip d">Pure oc CLI &amp; Console YAML</span>'
+        '<span class="chip v">Live-Tested (RHOAI 3.6.0 · OCP 4.22)</span>'
+        '<span class="chip d">DSC v3 · RHCL 1.5.1+</span>'
         '<span class="chip d">Zero Wrapper Scripts</span>'
         '<span class="chip dark">Module 00 · Foundation</span>'
     )
@@ -1344,7 +1381,8 @@ def main() -> None:
         (
             "<ul>"
             "<li><strong>No hidden scripts:</strong> Every command is direct <code>oc</code> and every YAML block is complete &amp; standalone for Console <strong>+ Import YAML</strong> or <code>oc apply -f -</code>.</li>"
-            "<li><strong>Prefer declarative GitOps / Kustomize?</strong> Open the dedicated <a href=\"gitops-kustomize-runbook.html\"><strong>G0 · GitOps &amp; Kustomize Automation Guide</strong></a> covering <code>gitops/</code> and all 7 submodule packages.</li>"
+            "<li><strong>RHOAI 3.6.0 GA Ready:</strong> Updated for <code>DataScienceCluster</code> v3 (<code>datasciencecluster.opendatahub.io/v3</code>), <code>rhai-cli</code> pre-upgrade lint, RHCL <code>1.5.1+</code>, Operator-managed NetworkPolicies, and 3.6 Dashboard UI flags.</li>"
+            "<li><strong>Prefer declarative GitOps / Kustomize?</strong> Open the dedicated <a href=\"gitops-kustomize-runbook.html\"><strong>G0 · GitOps &amp; Kustomize Automation Guide</strong></a> covering <code>gitops/</code> and all 8 submodule packages.</li>"
             "</ul>"
         ),
         kind="ok",
@@ -1354,14 +1392,14 @@ def main() -> None:
     pt.render_subguide(
         module_id="operators",
         page_title="Platform Foundation & Operator Installation (Direct oc CLI & YAML)",
-        eyebrow="Red Hat OpenShift AI 3.5 · Module 00 Direct CLI & Console YAML Runbook",
+        eyebrow="Red Hat OpenShift AI 3.6 · Module 00 Direct CLI & Console YAML Runbook",
         h1="Platform Foundation & Operator Installation (CLI & YAML)",
-        subtitle="Direct oc commands and Console-importable YAML for required & optional operators, RHCL plugin, and Dashboard UI.",
+        subtitle="Direct oc commands and Console-importable YAML for RHOAI 3.6 (DSC v3), RHCL 1.5.1+, optional GPU, and Dashboard UI.",
         badges_html=badges_html,
         skus=[
             ("ICO_RH_OPENSHIFT", "OpenShift 4.22"),
-            ("ICO_RH_AI", "OpenShift AI 3.5.4"),
-            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5"),
+            ("ICO_RH_AI", "OpenShift AI 3.6.0"),
+            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5.1"),
         ],
         comps=[
             ("ICO_COMP_OPERATOR", "LWS · Loki · OTel"),

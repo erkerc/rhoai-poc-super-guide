@@ -18,12 +18,16 @@ data:
     define bot refuse unsafe sql
       "I cannot execute destructive SQL instructions."
 ---
+# RHOAI 3.6: FMS Guardrails is REMOVED — NeMo Guardrails is the sole supported runtime.
+# Uses RHOAI 3.6 configurable `exposeRoute` (set false behind internal gateways).
+# For MaaS Gateway-level enforcement (GA in 3.6), see maas-aiguardrail-example.yaml or Module 04.
 apiVersion: trustyai.opendatahub.io/v1alpha1
 kind: NemoGuardrails
 metadata:
   name: nemo-poc
   namespace: agents-poc
 spec:
+  exposeRoute: true
   nemoConfigs:
     - name: default
       configMaps:

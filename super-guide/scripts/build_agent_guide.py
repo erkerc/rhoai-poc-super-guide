@@ -1407,19 +1407,103 @@ python3 "$DEMO/run_demo.py" """
     )
 
 
+def rhoai36_agents_section() -> str:
+    yaml_maas_aiguardrail = """# RHOAI 3.6 GA: MaaS Gateway Guardrails using built-in offline CPU-ready NeMo profiles
+# Step A: Deploy NemoGuardrails in aiGatewayMode (deploys in redhat-ai-gateway-infra, no external route)
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: NemoGuardrails
+metadata:
+  name: nemo-pii-injection
+  namespace: models-as-a-service
+  annotations:
+    security.opendatahub.io/enable-auth: "true"
+spec:
+  aiGatewayMode: true
+  exposeRoute: false
+  replicas: 1
+  nemoConfigs:
+    - name: default-pii
+      configMaps:
+        - trustyai-service-operator-nemo-guardrails-default-pii
+    - name: default-injection
+      configMaps:
+        - trustyai-service-operator-nemo-guardrails-default-injection
+      default: true
+---
+# Step B: Define reusable AIGuardrail policy (fail-closed bidirectional Input + Output checks)
+# NOTE: Streaming (`stream: true`) is rejected when Output guardrails are attached.
+# WARNING (RHOAI 3.6.0): Do NOT attach AIGuardrail on a tenant that serves ExternalModel CRs (401/403).
+apiVersion: aigateway.opendatahub.io/v1alpha1
+kind: AIGuardrail
+metadata:
+  name: pii-injection
+  namespace: models-as-a-service
+spec:
+  checks:
+    - name: pii
+      configId: default-pii
+      phases:
+        - Input
+        - Output
+    - name: prompt-injection
+      configId: default-injection
+      phases:
+        - Input
+  provider:
+    nemo:
+      ref:
+        name: nemo-pii-injection
+      timeout: 5s"""
+
+    cmd_attach_aiguardrail = """# Attach PII check at Tenant scope (all models in tenant) & check AIGuardrail Accepted
+oc get aiguardrail.aigateway.opendatahub.io/pii-injection -n models-as-a-service
+oc patch aitenant models-as-a-service -n ai-tenants --type=merge \\
+  -p '{"spec":{"guardrails":[{"ref":{"name":"pii-injection"},"checks":["pii"]}]}}'
+
+# Or attach prompt-injection check at Subscription scope (layered — both scopes must pass!)
+oc patch maassubscription qwen3-8-27b-poc -n models-as-a-service --type=merge \\
+  -p '{"spec":{"guardrails":[{"ref":{"name":"pii-injection"},"checks":["prompt-injection"]}]}}'
+
+# Test NeMo standalone /v1/guardrail/checks with new 3.6 rail_type (input | output | both)
+# curl -fsS -X POST "https://$NEMO/v1/guardrail/checks" -d '{"rail_type":"output",...}'"""
+
+    notes_36 = """<ul>
+  <li><strong>FMS Guardrails REMOVED (RHOAI 3.6):</strong> NeMo Guardrails is now the <strong>sole supported guardrailing runtime</strong>. Legacy FMS references in Step 06 are kept only for 3.5 migration context.</li>
+  <li><strong>MaaS Gateway Guardrails (GA in 3.6):</strong> Attach fail-closed <code>AIGuardrail</code> (<code>aigateway.opendatahub.io/v1alpha1</code>) policies at <code>AITenant</code> and/or <code>MaaSSubscription</code> scope using built-in offline, CPU-only NeMo profiles (<code>default-pii</code>, <code>default-injection</code>, <code>default-safety</code>, <code>default-all</code>) with <code>spec.aiGatewayMode: true</code> and <code>spec.exposeRoute: false</code>. <em>(Caveat: <code>stream: true</code> rejected with output rails; do not attach on tenants with <code>ExternalModel</code> in 3.6.0.)</em></li>
+  <li><strong>Gen AI Studio is GA (RHOAI 3.6):</strong> Playground, Prompt Management, AI Asset Endpoints, Inline RAG, and ConfigMap MCP servers are GA and enabled by default. Document attachments (up to 50 MB PDF/DOCX/PPTX/CSV/MD) are TP; <strong>deploying Playground agents as callable API services</strong> via Agent Sandbox Operator (<code>genAiAgentDeployment: true</code>) is Developer Preview.</li>
+  <li><strong>AutoRAG is GA (RHOAI 3.6):</strong> Supports Milvus &amp; PGVector, MaaS foundation/embedding models, OCR on scanned PDFs/images, and MP3/WAV/M4A audio transcription (GraphRAG with Neo4j &amp; OpenShell starter kits are TP).</li>
+  <li><strong>OpenShell (Red Hat–Built Tech Preview):</strong> Standalone Helm deployment with Kubernetes compute driver, standalone OIDC admin dashboard, RHEL 9 RPMs, and restricted-network mirroring.</li>
+  <li><strong>OGX Praxis (DP) &amp; Codex CLI (TP):</strong> Praxis acts as primary <code>/v1/responses</code> &amp; <code>/v1/conversations</code> entrypoint with OGX backend; Codex CLI agent runs in persistent pods against OpenAI Responses endpoints.</li>
+</ul>"""
+
+    return (
+        '<section id="rhoai36">'
+        '<div class="sec-head"><div class="sec-title-box">'
+        '<div class="sec-ico"><img class="rh-ico s24" src="__ICO_RH_AI__" alt=""></div>'
+        '<div><div class="sec-kicker">RHOAI 3.6 Upgrades</div>'
+        '<h2>Gen AI Studio GA, MaaS AIGuardrails GA &amp; FMS Removal</h2></div>'
+        '</div></div>'
+        '<p class="lede">FMS Guardrails is removed in RHOAI 3.6 — deploy built-in offline NeMo Guardrails with MaaS <code>AIGuardrail</code>, Gen AI Studio GA, AutoRAG GA, and Red Hat OpenShell (TP).</p>'
+        + pt.fold_note("RHOAI 3.6 Agentic &amp; Guardrails Changes (GA / TP / Removals)", notes_36, kind="info", hint="6 major 3.6 updates")
+        + pt.fold_code("RHOAI 3.6 YAML: Built-in Offline NeMo Guardrails + MaaS AIGuardrail (GA)", yaml_maas_aiguardrail, "YAML")
+        + pt.fold_code("Attach AIGuardrail to AITenant / MaaSSubscription &amp; Test rail_type", cmd_attach_aiguardrail, "Bash / oc")
+        + '</section>'
+    )
+
+
 def main() -> None:
     badges_html = (
-        '<span class="chip v">RHOAI 3.5</span>'
-        '<span class="chip d">OGXServer · ogx.io/v1beta1</span>'
-        '<span class="chip d">NemoGuardrails Default</span>'
-        '<span class="chip tp">FMS Deprecated · OpenShell DP</span>'
+        '<span class="chip v">RHOAI 3.6.0 · Gen AI Studio GA</span>'
+        '<span class="chip v">MaaS AIGuardrails GA · AutoRAG GA</span>'
+        '<span class="chip d">NeMo Sole Runtime (FMS Removed)</span>'
+        '<span class="chip tp">OpenShell TP · Callable Agents DP</span>'
     )
 
     verified_html = pt.fold_note(
-        "PoC Readiness Checklist &amp; Scope Summary",
+        "PoC Readiness Checklist &amp; Scope Summary (RHOAI 3.6)",
         """<ul>
-          <li><strong>Cluster floor:</strong> OpenShift 4.19+ (4.21+ recommended for OpenShell Landlock), RHOAI 3.5, PostgreSQL 14+ (for OGX metadata), and RHCL 1.4 (for MaaS &amp; MCP Gateway).</li>
-          <li><strong>What you will deploy:</strong> Gen AI Playground with pgvector/external RAG &amp; saved prompts/agents → <code>OGXServer</code> (RHOAI 3.5 Llama Stack successor) → <code>NemoGuardrails</code> (standalone, LLM judge, <code>hf_classifier</code>, MaaS <code>ExternalModel</code>, and MCP Gateway BBR rails) → OpenShell kernel-isolated coding sandbox.</li>
+          <li><strong>Cluster floor:</strong> OpenShift 4.22, RHOAI 3.6.0 GA, RHCL 1.5.1+ (for MaaS &amp; MCP Gateway), PostgreSQL 14+ (for OGX), and optional Agent Sandbox Operator (for callable agents &amp; OpenShell).</li>
+          <li><strong>What you will deploy:</strong> Gen AI Studio (GA) with inline/AutoRAG &amp; saved agents → <code>OGXServer</code> (<code>llamastackoperator</code> removed in DSC v3) → <strong>NeMo Guardrails</strong> (sole runtime in 3.6; built-in offline PII/injection profiles + MaaS <code>AIGuardrail</code> GA) → Red Hat OpenShell (TP).</li>
           <li><strong>Interactive controls:</strong> Check off steps as you complete them (progress persists locally and rolls up to the AI PoC Hub); copy any YAML/CLI block directly from its collapsed bar.</li>
         </ul>""",
         kind="ok",
@@ -1430,11 +1514,12 @@ def main() -> None:
         ("arch", "00", "Architecture"),
         ("s1", "01", "Enable GenAI & Flags"),
         ("s2", "02", "Playground & Agents"),
-        ("s3", "03", "OGXServer (3.5)"),
+        ("s3", "03", "OGXServer"),
         ("s4", "04", "Responses API & RAG"),
         ("s5", "05", "Guardrails Pipeline"),
-        ("s6", "06", "Deploy NeMo & FMS"),
+        ("s6", "06", "Deploy NeMo Rails"),
         ("s7", "07", "OpenShell Sandbox"),
+        ("rhoai36", "36", "RHOAI 3.6 & AIGuardrail"),
         ("troubleshoot", "TS", "Troubleshooting"),
         ("audit", "AU", "Audit & Sources"),
     ]
@@ -1442,23 +1527,23 @@ def main() -> None:
     out = pt.render_subguide(
         module_id="agents",
         page_title="04 · Agent Management & Guardrails",
-        eyebrow="Red Hat OpenShift AI 3.5 · Module 04 · End-to-End PoC Runbook",
+        eyebrow="Red Hat OpenShift AI 3.6 · Module 04 · End-to-End PoC Runbook",
         h1="Agent Management & Guardrails",
-        subtitle='Connect a Playground agent to Qwen and MCP tools. Add guardrails where needed.',
+        subtitle='Build Gen AI Studio (GA) agents with MCP tools, AutoRAG (GA), MaaS AIGuardrails (GA), and OpenShell (TP).',
         badges_html=badges_html,
         skus=[
-            ("ICO_RH_AI", "Red Hat OpenShift AI 3.5"),
-            ("ICO_RH_OPENSHIFT", "OpenShift 4.19–4.22"),
-            ("ICO_RH_CONNECTIVITY_LINK", "RHCL 1.4"),
+            ("ICO_RH_AI", "Red Hat OpenShift AI 3.6.0"),
+            ("ICO_RH_OPENSHIFT", "OpenShift 4.22"),
+            ("ICO_RH_CONNECTIVITY_LINK", "RHCL 1.5.1+"),
         ],
         comps=[
-            ("ICO_COMP_ORCHESTRATOR", "OGX / Llama Stack"),
-            ("ICO_COMP_OPERATOR", "TrustyAI NeMo Guardrails"),
-            ("ICO_COMP_PLUGIN", "Gen AI Playground"),
-            ("ICO_COMP_OBSERVABILITY", "MLflow & OTel"),
+            ("ICO_COMP_ORCHESTRATOR", "OGX & Agent Sandbox"),
+            ("ICO_COMP_OPERATOR", "NeMo & MaaS AIGuardrail"),
+            ("ICO_COMP_PLUGIN", "Gen AI Studio (GA)"),
+            ("ICO_COMP_OBSERVABILITY", "MLflow 3.17 & OTel"),
         ],
         verified_html=verified_html,
-        sections_html=pt.cluster_execution("agents") + playground_mcp() + mortgage_demo() + build_sections(),
+        sections_html=pt.cluster_execution("agents") + playground_mcp() + mortgage_demo() + build_sections() + rhoai36_agents_section(),
         rail_items=rail_items,
         out_path=OUT_PATH,
     )

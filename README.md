@@ -1,6 +1,6 @@
-# Red Hat OpenShift AI 3.5 — Enterprise PoC Super Guide & GitOps
+# Red Hat OpenShift AI 3.6 — Enterprise PoC Super Guide & GitOps
 
-End-to-end, live-verified (OpenShift `4.22` / RHOAI `3.5.4` / RHCL `1.5.0`) proof-of-concept toolkit combining:
+End-to-end, live-verified (OpenShift `4.22` / **RHOAI `3.6.0` GA** / **RHCL `1.5.1+`** — with 3.5 compatibility notes) proof-of-concept toolkit combining:
 
 - **[`super-guide/`](super-guide/index.html)** — Offline, Red Hat–branded interactive HTML PoC Super Guide (Hub + 10 modules with syntax-highlighted YAML/CLI drawers, 1-click Copy, and interactive SVG diagrams).
 - **[`gitops/`](gitops/README.md)** — Declarative Kustomize repository with parameterized operator channels (`versions.env`), idempotent wave-ordered install & dependency-gate scripts, 3 operator overlays, all 8 modular PoC submodule packages, and Argo CD sync-wave manifests.
@@ -16,15 +16,15 @@ End-to-end, live-verified (OpenShift `4.22` / RHOAI `3.5.4` / RHCL `1.5.0`) proo
 │   ├── index.html              # Interactive PoC Hub (tracks, search, live step progress)
 │   ├── registry.json           # Pluggable module catalog
 │   ├── guides/
-│   │   ├── platform-operators-runbook.html   # 00 · Pure oc CLI & Console-importable YAML
-│   │   ├── gitops-kustomize-runbook.html     # G0 · Dedicated GitOps & Kustomize Guide
-│   │   ├── gpu-management-runbook.html       # 02 · HardwareProfiles, CephFS RWX & Qwen3.8
-│   │   ├── mcp-management-runbook.html       # 03 · MCP Gateway, Lifecycle & Registry
-│   │   ├── agent-management-runbook.html     # 04 · GenAI Playground, OGX & NeMo Guardrails
-│   │   ├── mlflow-runbook.html               # 05 · Managed MLflow 3.14 & Model Registry
-│   │   ├── evalhub-runbook.html              # 06 · EvalHub v0.3, LMEval, Garak & GuideLLM
-│   │   ├── workbenches-runbook.html          # 07 · Workbenches, Custom Images & CA Trust
-│   │   └── external-models-runbook.html      # 08 · External Models (OpenAI, Claude & Cloud LLMs)
+│   │   ├── platform-operators-runbook.html   # 00 · Pure oc CLI & Console YAML (RHOAI 3.6, DSC v3, rhai-cli)
+│   │   ├── gitops-kustomize-runbook.html     # G0 · Dedicated GitOps & Kustomize Guide (DSC v3)
+│   │   ├── gpu-management-runbook.html       # 02 · HardwareProfiles, ClusterServingRuntimes, KEDA & llm-d 1.0
+│   │   ├── mcp-management-runbook.html       # 03 · MCP Lifecycle (GA), MCP Gateway, Feast MCP & Registry
+│   │   ├── agent-management-runbook.html     # 04 · Gen AI Studio (GA), AutoRAG (GA), MaaS AIGuardrail & OpenShell
+│   │   ├── mlflow-runbook.html               # 05 · MLflow 3.17, Agent Observability, Skill Registry & AI Hub
+│   │   ├── evalhub-runbook.html              # 06 · EvalHub (LightEval, Inspect AI, Garak, GuideLLM) & Python TrustyAI
+│   │   ├── workbenches-runbook.html          # 07 · Minimal Multi-Arch Images, GitHub Copilot & Workbenches 2.0
+│   │   └── external-models-runbook.html      # 08 · External Models GA (OpenAI, Claude, Praxis & API Passthrough)
 │   ├── maas-guide/
 │   │   └── maas-poc-runbook.html             # 01 · Canonical MaaS Gateway & Governance Runbook
 │   ├── manifests/              # Standalone module manifests

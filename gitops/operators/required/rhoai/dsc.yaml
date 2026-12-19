@@ -1,9 +1,20 @@
-apiVersion: datasciencecluster.opendatahub.io/v2
+# Red Hat OpenShift AI 3.6+ DataScienceCluster v3 API (storage version in 3.6).
+# Breaking changes vs DSC v2 (RHOAI 3.5):
+#   - dashboard.managementState        -> dashboard.standard.managementState + dashboard.maasPortal
+#   - modelregistry                    -> aiHub (instancesNamespace)
+#   - feastoperator + dataRegistry     -> data.featureStore + data.dataRegistry
+#   - kserve.modelsAsService           -> aigateway.modelsAsAService (kserve path removed)
+#   - trainingoperator, llamastackoperator, kserve.wva -> REMOVED in v3
+# (For RHOAI 3.5 clusters, use apiVersion: datasciencecluster.opendatahub.io/v2; see Module 00.)
+apiVersion: datasciencecluster.opendatahub.io/v3
 kind: DataScienceCluster
 metadata:
   name: default-dsc
 spec:
   components:
+    aiHub:
+      managementState: Managed
+      instancesNamespace: rhoai-model-registries
     aigateway:
       managementState: Managed
       modelsAsAService:
@@ -11,9 +22,15 @@ spec:
     aipipelines:
       managementState: Managed
     dashboard:
-      managementState: Managed
-    feastoperator:
-      managementState: Removed
+      standard:
+        managementState: Managed
+      maasPortal:
+        managementState: Removed
+    data:
+      featureStore:
+        managementState: Removed
+      dataRegistry:
+        managementState: Removed
     kserve:
       managementState: Managed
       nim:
@@ -26,9 +43,6 @@ spec:
       managementState: Managed
     mlflowoperator:
       managementState: Managed
-    modelregistry:
-      managementState: Managed
-      registriesNamespace: rhoai-model-registries
     ogx:
       managementState: Managed
     ray:
@@ -36,8 +50,6 @@ spec:
     sparkoperator:
       managementState: Removed
     trainer:
-      managementState: Removed
-    trainingoperator:
       managementState: Removed
     trustyai:
       managementState: Managed
@@ -48,3 +60,5 @@ spec:
     workbenches:
       managementState: Managed
       workbenchNamespace: rhods-notebooks
+      workbenchesV2:
+        managementState: Removed

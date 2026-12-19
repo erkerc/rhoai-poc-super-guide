@@ -895,9 +895,19 @@ TROUBLESHOOT_HTML = """<div class="tbar">
       <td>Use native passthrough (<code>/v1/messages</code>) for incremental streaming; use <code>openai-chat</code> when NeMo Guardrails response inspection is required.</td>
     </tr>
     <tr data-cat="routing">
-      <td>Timeouts behind corporate proxy, payloads &gt;16 KB truncated, or non-default tenant ignores <code>ExternalModel</code></td>
-      <td><code>ExternalProvider</code> has no native <code>HTTPS_PROXY</code> field; external models are supported on the default tenant only; &gt;16 KB truncation requires Service Mesh 3.3.1+.</td>
-      <td>Allow direct TLS egress (or Istio egress gateway) to provider FQDNs, deploy under the default MaaS tenant, and confirm OpenShift Service Mesh ≥ 3.3.1.</td>
+      <td>Timeouts behind corporate proxy, payloads &gt;16 KB truncated, or non-default tenant routing</td>
+      <td><code>ExternalProvider</code> has no native <code>HTTPS_PROXY</code> field; &gt;16 KB truncation requires Service Mesh 3.3.1+. On <strong>RHOAI 3.5</strong>, external models are default-tenant only; on <strong>RHOAI 3.6 (TP)</strong>, non-default tenants require <code>ExternalModel.spec.gatewayRefs</code> + <code>MaaSModelRef.spec.tenantRef</code>.</td>
+      <td>Allow direct TLS egress (or Istio egress gateway) to provider FQDNs, confirm OpenShift Service Mesh ≥ 3.3.1, and set <code>gatewayRefs</code> + <code>tenantRef</code> on 3.6 non-default tenants.</td>
+    </tr>
+    <tr data-cat="auth">
+      <td><strong>RHOAI 3.6.0:</strong> <code>ExternalProvider</code> with GCP <code>oauth2</code> or AWS <code>sigv4</code> fails reconciliation</td>
+      <td>In RHOAI 3.6.0, <code>ai-gateway-controller</code> accepts only <code>apikey</code> and <code>bearer_token</code> credential types even though the CRD schema allows <code>oauth2</code>/<code>sigv4</code>.</td>
+      <td>Use AWS Bedrock Mantle (<code>bedrock-openai</code>) with <code>auth.type: apikey</code>, or remain on RHOAI 3.5 if GCP <code>oauth2</code> / AWS <code>sigv4</code> is required.</td>
+    </tr>
+    <tr data-cat="gov">
+      <td><strong>RHOAI 3.6.0:</strong> All <code>ExternalModel</code> requests fail with <code>401</code> (OpenAI) or <code>403</code> (Anthropic) when <code>AIGuardrail</code> is attached</td>
+      <td>Known 3.6.0 issue: attaching any <code>AIGuardrail</code> to <code>AITenant</code>, <code>MaaSTenantConfig</code>, or <code>MaaSSubscription</code> breaks <code>ExternalModel</code> auth/translation (internal <code>LLMInferenceService</code> unaffected).</td>
+      <td>Do <strong>not</strong> attach <code>AIGuardrail</code> to a MaaS tenant that also serves <code>ExternalModel</code> resources on 3.6.0. Also ensure RHCL ≥ <code>1.5.1</code> to avoid 45–50s stream cutoffs.</td>
     </tr>
   </tbody>
 </table>
@@ -911,7 +921,7 @@ def build_sections() -> str:
     parts.append(
         '<section id="arch">'
         + sec_head("__ICO_STD_ORCHESTRATION__", "Architecture", "Multi-Provider Governance, Translation &amp; Native Passthrough")
-        + '<p class="lede">Expose OpenAI, Anthropic Claude, and enterprise cloud LLMs through the same MaaS Gateway using RHOAI 3.5 native <code>ExternalProvider</code> and <code>ExternalModel</code> CRDs.</p>'
+        + '<p class="lede">Expose OpenAI, Anthropic Claude, and enterprise cloud LLMs through the same MaaS Gateway (<strong>GA in RHOAI 3.6</strong>) using native <code>ExternalProvider</code> and <code>ExternalModel</code> CRDs.</p>'
         + pt.arch_diagram(
             "Diagram 01 · External Model Two-Tier Auth, Translation vs. Native Passthrough",
             SVG_EXT_ARCH,
@@ -928,18 +938,18 @@ def build_sections() -> str:
         )
         + FORMAT_MATRIX_HTML
         + pt.fold_note(
-            "Latest RHOAI 3.5 Features &amp; Support Boundaries",
+            "What's New in RHOAI 3.6 GA for External Models &amp; MaaS",
             (
                 "<ul>"
-                "<li><strong>Two-Resource Native API:</strong> Uses <code>inference.opendatahub.io/v1alpha1</code> (<code>ExternalProvider</code> + <code>ExternalModel</code>) — define credentials once and share across models.</li>"
-                "<li><strong>Multi-Provider API Passthrough (Tech Preview):</strong> Native <code>/v1/messages</code> (Anthropic SDK / Claude Code — preserves prompt caching &amp; extended thinking) and <code>/v1/responses</code> (OpenAI Responses / Codex).</li>"
-                "<li><strong>Single-URL Body-Based Routing:</strong> Clients connect to one MaaS gateway URL and switch models mid-session via the JSON <code>model</code> field (<code>X-Gateway-Model-Name</code> header overrides body).</li>"
-                "<li><strong>Two-Level Token Limits:</strong> MaaS subscription limits apply per-user (<code>openai-chat</code> only); upstream provider API key limits apply across <em>all</em> users sharing that key.</li>"
-                "<li><strong>Multitenancy Scope:</strong> External models are supported on the <strong>default tenant</strong> only.</li>"
+                "<li><strong>External Model Egress is GA in RHOAI 3.6:</strong> Unified governance, subscription quotas, and Loki showback across OpenAI, Anthropic, and cloud providers — powered automatically by <strong>Praxis ExtProc</strong> (replacing legacy IPP in 3.6).</li>"
+                "<li><strong>Dashboard CRUD Management (TP in 3.6):</strong> Create, edit, and delete <code>ExternalProvider</code> and <code>ExternalModel</code> registrations directly in the OpenShift AI Dashboard without CLI YAML.</li>"
+                "<li><strong>Non-Default Tenant External Models (TP in 3.6):</strong> Set <code>ExternalModel.spec.gatewayRefs</code> and <code>MaaSModelRef.spec.tenantRef</code> to serve external models on isolated tenants (on RHOAI 3.5, default tenant only).</li>"
+                "<li><strong>New MaaS 3.6 Capabilities:</strong> <strong>Loki-based showback (GA)</strong> replaces Prometheus metrics dashboard; <strong>MaaS Guardrails (GA)</strong> via <code>AIGuardrail</code> (see Module 04); <strong>MaaS Portal (TP)</strong> standalone SSO UI (<code>dashboard.maasPortal</code>); <strong>Embedding models (TP)</strong> via <code>MaaSModelRef.spec.modelRef.endpointType</code>; <strong>Inference Priority (TP)</strong> via <code>MaaSSubscription.spec.inferencePriority</code>; <strong>Bulk API Key Revocation</strong>; and <strong>Multi-Cluster Model Access (TP)</strong>.</li>"
+                "<li><strong>RHOAI 3.6.0 Important Caveats:</strong> Upgrade RHCL to <strong><code>1.5.1+</code></strong> (fixes 45–50s drain cutoff); do not attach <code>AIGuardrail</code> on tenants serving <code>ExternalModel</code> in 3.6.0; GCP <code>oauth2</code> &amp; AWS <code>sigv4</code> ExternalProviders fail reconciliation in 3.6.0 (use <code>apikey</code> / Bedrock Mantle <code>bedrock-openai</code>).</li>"
                 "</ul>"
             ),
             kind="info",
-            hint="RHOAI 3.5 scope",
+            hint="RHOAI 3.6 GA & MaaS updates",
         )
         + '</section>'
     )
@@ -1066,19 +1076,19 @@ def main() -> None:
     ]
 
     badges_html = (
-        '<span class="chip v">RHOAI 3.5.4 CRDs Verified</span>'
-        '<span class="chip tp">API Passthrough (Tech Preview)</span>'
+        '<span class="chip v">External Egress GA (RHOAI 3.6.0)</span>'
+        '<span class="chip tp">Passthrough · Praxis · Dashboard CRUD</span>'
         '<span class="chip d">OpenAI · Claude · Cloud LLMs</span>'
         '<span class="chip dark">Module 08 · Serving</span>'
     )
 
     verified_html = pt.fold_note(
-        "RHOAI 3.5.4 CRD &amp; Feature Verification",
+        "RHOAI 3.6.0 GA &amp; 3.5.4 CRD Verification",
         (
             "<ul>"
-            "<li><strong>Live CRD Schemas Verified:</strong> <code>externalproviders.inference.opendatahub.io/v1alpha1</code> and <code>externalmodels.inference.opendatahub.io/v1alpha1</code> verified against OpenShift <code>4.22.22</code> / RHOAI <code>3.5.4</code>.</li>"
-            "<li><strong>Latest Features Included:</strong> Native two-resource model (<code>ExternalProvider</code> + <code>ExternalModel</code>), Multi-Provider API Passthrough (<code>messages</code> &amp; <code>openai-responses</code>), Single-URL body-based routing (Claude Code &amp; Codex), weighted multi-provider routing, and Dashboard <strong>External models</strong> tab.</li>"
-            "<li><strong>GitOps Counterpart:</strong> Ready-to-apply Kustomize package available at <code>gitops/submodules/08-external-models/</code>.</li>"
+            "<li><strong>Live 3.6.0 CRD Schemas Verified:</strong> <code>externalproviders.inference.opendatahub.io/v1alpha1</code>, <code>externalmodels.inference.opendatahub.io/v1alpha1</code> (with 3.6 <code>spec.gatewayRefs</code>), <code>MaaSModelRef</code> (<code>tenantRef</code>, <code>guardrails</code>), and <code>MaaSSubscription</code> (<code>inferencePriority</code>) verified on live RHOAI <code>3.6.0</code> + RHCL <code>1.5.1</code>.</li>"
+            "<li><strong>Latest 3.6 Features Included:</strong> External model egress GA, Praxis ExtProc, Dashboard CRUD (TP), non-default tenant routing (TP), Multi-Provider API Passthrough (<code>messages</code> &amp; <code>openai-responses</code>), Claude Code / Codex single-URL routing, plus 3.6.0 known-issue safeguards.</li>"
+            "<li><strong>GitOps Counterpart:</strong> Ready-to-apply Kustomize package at <code>gitops/submodules/08-external-models/</code>.</li>"
             "</ul>"
         ),
         kind="ok",
@@ -1088,13 +1098,13 @@ def main() -> None:
     pt.render_subguide(
         module_id="external-models",
         page_title="External Models (OpenAI, Claude & Cloud LLMs) — Red Hat AI PoC",
-        eyebrow="Red Hat OpenShift AI 3.5 · Module 08 · External Models & Multi-Provider Passthrough",
+        eyebrow="Red Hat OpenShift AI 3.6 · Module 08 · External Models, Praxis & Multi-Provider Passthrough",
         h1="External Models (OpenAI, Claude &amp; Cloud LLMs)",
-        subtitle="Govern OpenAI, Anthropic Claude, Azure, Vertex AI, and Bedrock through MaaS with native API passthrough and single-URL routing.",
+        subtitle="Govern OpenAI, Anthropic Claude, and cloud LLMs through MaaS (GA in 3.6) with Praxis ExtProc, native API passthrough, and single-URL routing.",
         badges_html=badges_html,
         skus=[
-            ("ICO_RH_AI", "OpenShift AI 3.5.4"),
-            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5"),
+            ("ICO_RH_AI", "OpenShift AI 3.6.0"),
+            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5.1"),
         ],
         comps=[
             ("ICO_STD_ORCHESTRATION", "ExternalProvider / Model"),

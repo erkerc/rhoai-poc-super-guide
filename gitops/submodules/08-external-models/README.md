@@ -1,6 +1,12 @@
 # Submodule 08 — External Models (OpenAI, Anthropic Claude & Cloud LLMs)
 
-Exposes external foundation models through Red Hat OpenShift AI 3.5+ Models-as-a-Service (MaaS) using the native `inference.opendatahub.io/v1alpha1` (`ExternalProvider` + `ExternalModel`) CRDs and Multi-Provider API Passthrough.
+Exposes external foundation models through Red Hat OpenShift AI 3.6 GA (and 3.5+) Models-as-a-Service (MaaS) using the native `inference.opendatahub.io/v1alpha1` (`ExternalProvider` + `ExternalModel`) CRDs, **Praxis ExtProc** (auto-enabled in 3.6), and Multi-Provider API Passthrough.
+
+> **RHOAI 3.6 Notes & Known Issues:**
+> - **External model egress is GA in RHOAI 3.6**; Dashboard CRUD management and non-default tenant routing (`ExternalModel.spec.gatewayRefs` + `MaaSModelRef.spec.tenantRef`) are available as Technology Preview.
+> - **RHCL 1.5.1+ required on RHOAI 3.6** to avoid 45–50s TelemetryPolicy drain cutoffs on long-running streams.
+> - **3.6.0 Known Issue (Auth):** `ai-gateway-controller` in 3.6.0 accepts only `apikey` / `bearer_token` — GCP `oauth2` and AWS `sigv4` ExternalProviders fail reconciliation (use Bedrock Mantle `bedrock-openai` with `apikey`, or remain on 3.5 for `oauth2`/`sigv4`).
+> - **3.6.0 Known Issue (Guardrails):** Do **not** attach `AIGuardrail` to a tenant that serves `ExternalModel` resources (causes `401`/`403`).
 
 ## Included Resources
 

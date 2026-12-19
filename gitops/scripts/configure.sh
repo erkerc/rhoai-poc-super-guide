@@ -28,8 +28,8 @@ pick() {
 
 if [[ "${INTERACTIVE}" == "true" ]]; then
   echo "=== Red Hat AI PoC — Interactive Operator Version & Feature Selector ==="
-  pick RHOAI_CHANNEL "Red Hat OpenShift AI channel" "stable-3.5 (3.5.4) | stable-3.x (3.5.4) | eus-3.5 (3.5.4) | stable-3.4 (3.4.6) | beta (3.6.0-ea.2)"
-  pick RHCL_CHANNEL "Red Hat Connectivity Link channel" "stable-1.5 (v1.5.0) | stable-1.4 (v1.4.4) | stable (v1.4.3)"
+  pick RHOAI_CHANNEL "Red Hat OpenShift AI channel" "stable-3.6 (3.6.0 GA) | stable-3.x | stable-3.5 (3.5.6) | eus-3.5"
+  pick RHCL_CHANNEL "Red Hat Connectivity Link channel (1.5.1+ required for RHOAI 3.6)" "stable-1.5 (v1.5.1+) | stable-1.4 (v1.4.4)"
   pick CERT_MANAGER_CHANNEL "cert-manager channel" "stable-v1 (v1.21.0) | stable-v1.21 | stable-v1.20 | stable-v1.19"
   pick COO_CHANNEL "Cluster Observability Operator channel" "stable (v1.5.5) | fast (v1.5.5)"
   pick LOKI_CHANNEL "Loki Operator channel (redhat-operators)" "stable-6.7 (v6.7.0) | stable-6.6 (v6.6.2) | stable-6.5 (v6.5.4)"

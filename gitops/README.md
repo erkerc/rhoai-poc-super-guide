@@ -2,7 +2,7 @@
 
 > **Interactive HTML Guide:** Open `gitops-guide.html` in any browser for the full interactive step-by-step GitOps & Kustomize walkthrough covering platform operators, all 8 modular PoC submodule installations, and Argo CD sync waves.
 
-Declarative, **idempotent** Kustomize repository to install Red Hat OpenShift AI 3.5+ and all
+Declarative, **idempotent** Kustomize repository to install **Red Hat OpenShift AI 3.6 GA** (and 3.5+) and all
 required & optional dependent operators, verify every inter-operator dependency, and deploy all
 8 modular PoC capabilities (`MaaS`, `GPU`, `MCP`, `Agents`, `MLflow`, `EvalHub`, `Workbenches`, `External Models`).
 
@@ -39,7 +39,7 @@ kustomize build overlays/custom
 > their Operator CSV reaches `Succeeded`, use `./scripts/apply-idempotent.sh` for single-pass CLI
 > installs, or Argo CD Sync Waves (`argocd.argoproj.io/sync-wave`) when using GitOps.
 
-## Operator Version Selection & Dependency Matrix (OCP 4.22 Verified)
+## Operator Version Selection & Dependency Matrix (OCP 4.22 / RHOAI 3.6 Verified)
 
 | Operator Package | Catalog | InstallMode | Recommended Channel | Alternative Channels | Dependencies |
 |---|---|---|---|---|---|
@@ -48,13 +48,13 @@ kustomize build overlays/custom
 | `cluster-observability-operator` | `redhat-operators` | AllNamespaces | `stable` (v1.5.5) | `fast` | None |
 | `loki-operator` | **`redhat-operators`** | AllNamespaces | `stable-6.7` (v6.7.0) | `stable-6.6`, `stable-6.5` | S3 bucket (ODF/NooBaa) |
 | `opentelemetry-product` | `redhat-operators` | AllNamespaces | `stable` (v0.158.0) | — | None |
-| `rhcl-operator` | `redhat-operators` | AllNamespaces | `stable-1.5` (v1.5.0) | `stable-1.4` (v1.4.4), `stable` (v1.4.3) | `cert-manager`, GatewayClass `openshift-default` |
-| `rhods-operator` | `redhat-operators` | AllNamespaces | `stable-3.5` (3.5.4) | `stable-3.x`, `eus-3.5`, `stable-3.4`, `beta` | `cert-manager`, `rhcl`, `lws`, `coo` |
+| `rhcl-operator` | `redhat-operators` | AllNamespaces | `stable-1.5` (**v1.5.1+** for 3.6!) | `stable-1.4` (v1.4.4) | `cert-manager`, GatewayClass `openshift-default` |
+| `rhods-operator` | `redhat-operators` | AllNamespaces | **`stable-3.6` (3.6.0 GA)** | `stable-3.x`, `stable-3.5`, `eus-3.5` | `cert-manager`, `rhcl >= 1.5.1`, `lws`, `coo` |
 | `nfd` *(optional)* | `redhat-operators` | **OwnNamespace** | `stable` (4.22.0) | — | None |
 | `gpu-operator-certified` *(optional)* | `certified-operators` | **OwnNamespace** | `v26.7` (v26.7.3) | `v26.3`, `v25.10`, `v25.3`, `stable` | **`nfd`** + `NodeFeatureDiscovery` CR |
-| `job-set` *(optional)* | `redhat-operators` | **OwnNamespace** | `stable-v1.0` (v1.0.1) | — | Required for RHOAI `trainer: Managed` |
-| `kueue-operator` *(optional)* | `redhat-operators` | AllNamespaces | `stable-v1.5` (v1.5.1) | `stable-v1.4`, `stable-v1.3` | `cert-manager` |
-| `servicemeshoperator3` *(optional)* | `redhat-operators` | AllNamespaces | `stable-3.5` (v3.5.1) | `stable-3.4`, `stable` | Optional on OCP 4.19+ |
+| `job-set` *(optional)* | `redhat-operators` | **OwnNamespace** | `stable-v1.0` (v1.0.1) | — | Required for RHOAI `trainer: Managed` (v2.3) |
+| `kueue-operator` *(optional)* | `redhat-operators` | AllNamespaces | `stable-v1.5` (v1.5.1) | `stable-v1.4`, `stable-v1.3` | `cert-manager` (RHBoK 1.4+ for Trainer v2.3) |
+| `servicemeshoperator3` *(optional)* | `redhat-operators` | AllNamespaces | `stable-3.5` (v3.5.2) | `stable-3.4`, `stable` | Optional on OCP 4.19+ |
 
 ## Submodules
 
@@ -78,11 +78,12 @@ To override any flag without editing the base manifest:
 2. Set `DASHBOARD_CONFIG_OVERRIDE="overlays/custom/patches/odh-dashboard-config.yaml"` in `versions.env` (or set `APPLY_DASHBOARD_UI_FEATURES="false"` to disable the default patch entirely).
 3. Re-run `./scripts/apply-idempotent.sh`.
 
-## Known KB & Platform Gotchas Built Into This Repo
+## Known KB & RHOAI 3.6 Platform Gotchas Built Into This Repo
 
-1. **RHOAI 2.x vs 3.x channel trap:** `stable` still tracks `2.25.x`. Always select `stable-3.5`, `stable-3.x`, or `eus-3.5`.
-2. **Loki dual-catalog trap:** `loki-operator` exists in both `community-operators` and `redhat-operators`. Every manifest pins `source: redhat-operators`.
-3. **OwnNamespace OperatorGroup trap:** `leader-worker-set`, `job-set`, `nfd`, and `gpu-operator-certified` fail with `AllNamespaces` — all four use `targetNamespaces`.
-4. **RHCL 1.5 CPU starvation fix:** Default `200m` CPU causes `kuadrant-operator-controller-manager` liveness `exitCode 137` restarts; `rhcl/subscription.yaml` bumps limits to `1` CPU / `1Gi` RAM.
-5. **OLMv1 redirect on OCP 4.21/4.22:** CLI `Subscription` avoids the Console OLMv1 `ClusterExtensions` redirect when installing NFD / NVIDIA GPU Operator.
-6. **RHOAIENG-67534 (MLflow before EvalHub):** Deploy `submodules/05-mlflow` before `submodules/06-evalhub`.
+1. **RHOAI 3.6 `DataScienceCluster` v3 API:** `operators/required/rhoai/dsc.yaml` now uses `datasciencecluster.opendatahub.io/v3` (`dashboard.standard`, `dashboard.maasPortal`, `aiHub`, `data.featureStore`, `data.dataRegistry`; `trainingoperator`, `llamastackoperator`, and `kserve.wva` removed). Before upgrading 3.5 → 3.6, run `rhai-cli lint --target-version 3.6.0` (container `registry.redhat.io/rhoai/rhai-cli-rhel9:v3.6`).
+2. **RHCL 1.5.1+ mandatory for RHOAI 3.6:** RHOAI 3.6 enables `maas-telemetry` `TelemetryPolicy` by default; RHCL 1.5.0 cuts off streams after 45–50s due to Envoy listener drain. Always run RHCL `1.5.1+`.
+3. **RHCL `MissingDependency` startup cache:** If RHCL starts before Istio/GatewayClass CRDs exist, policies fail open; restart ONLY `kuadrant-operator-controller-manager` with `-l app=kuadrant,control-plane=controller-manager` (`apply-idempotent.sh` handles this automatically).
+4. **RHOAI 2.x vs 3.x channel trap:** `stable` still tracks `2.25.x`. Always select `stable-3.6`, `stable-3.5`, `stable-3.x`, or `eus-3.5`.
+5. **Loki dual-catalog trap:** `loki-operator` exists in both `community-operators` and `redhat-operators`. Every manifest pins `source: redhat-operators`.
+6. **OwnNamespace OperatorGroup trap:** `leader-worker-set`, `job-set`, `nfd`, and `gpu-operator-certified` fail with `AllNamespaces` — all four use `targetNamespaces`.
+7. **RHOAIENG-67534 & 3.6 EvalHub TLS:** Deploy `submodules/05-mlflow` before `submodules/06-evalhub`. In RHOAI 3.6, `MLFLOW_INSECURE_SKIP_VERIFY=true` is removed — use `spec.mlflow.tls.caBundle` for custom/self-signed external MLflow routes.

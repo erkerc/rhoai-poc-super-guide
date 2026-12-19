@@ -1088,11 +1088,66 @@ Enable <code>llmdTemplates: true</code> and <code>llmGatewayField: true</code> i
 </ul>
 """
 
+    rhoai_36_gpu_yaml = """# 1. RHOAI 3.6 Shared RWX Model Cache (LocalModelNamespaceCache.spec.pvcRef — GA)
+apiVersion: serving.kserve.io/v1alpha1
+kind: LocalModelNamespaceCache
+metadata:
+  name: qwen3-8-27b-cache
+  namespace: llm
+spec:
+  sourceModelUri: hf://RedHatAI/Qwen3.8-27B-NVFP4
+  modelSize: 50Gi
+  pvcRef:
+    name: qwen3-8-27b-nvfp4-pvc
+---
+# 2. RHOAI 3.6 ClusterServingRuntime direct CLI/GitOps deploy (11 built-in CSRs: v3-6-0-csr-kserve-*)
+#    List available CSRs: oc get clusterservingruntimes
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: qwen-csr-example
+  namespace: llm
+spec:
+  predictor:
+    model:
+      modelFormat:
+        name: vLLM
+      runtime: v3-6-0-csr-kserve-vllm-cuda
+      storageUri: pvc://qwen3-8-27b-nvfp4-pvc/model
+---
+# 3. RHOAI 3.6 HardwareProfile with DRA Partitionable MIG (Tech Preview — YAML only)
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: nvidia-mig-dra-profile
+  namespace: redhat-ods-applications
+spec:
+  dra:
+    resourceClaimTemplateName: mig-1g-10gb-claim-template"""
+
+    rhoai_36_gpu_notes = """<ul>
+  <li><strong>11 Built-in <code>ClusterServingRuntime</code>s (GA):</strong> Deploy directly via <code>oc apply</code> referencing <code>v3-6-0-csr-kserve-vllm-cuda</code> (or <code>vllm-omni-cuda</code>, <code>vllm-rocm</code>, <code>vllm-cpu</code>, <code>mlserver</code>, <code>ovms</code>, and <code>-fast-1</code>/<code>-fast-2</code>) without per-namespace ServingRuntime templates.</li>
+  <li><strong>Shared RWX Model Cache (GA):</strong> Set <code>LocalModelNamespaceCache.spec.pvcRef</code> to share one CephFS RWX PVC across pods instead of per-node weight copies.</li>
+  <li><strong>KEDA Autoscaling replaces WVA:</strong> Workload Variant Autoscaler (<code>kserve.wva</code>) is <strong>removed in 3.6</strong> — use KEDA event-driven scaling (Prometheus / EPP queue depth / scale-to-zero) for <code>LLMInferenceService</code>.</li>
+  <li><strong>llm-d 1.0 &amp; vLLM 0.31.0 (GA):</strong> Hierarchical KV Cache Tiering (GPU → CPU → POSIX FS), P/D Disaggregation over InfiniBand RDMA, OpenAI Batch API (<code>/v1/batches</code>), Tool-Calling Observability, KServe Client Request Audit Logging, Distributed Tracing (MaaS → EPP → vLLM in Tempo), CPU llm-d (<code>v3-6-0-kserve-config-llm-template-cpu</code>), plus WideEP &amp; Multimodal Prefix-Cache Routing (TP) and Confidential Model Serving TEE (TP).</li>
+  <li><strong>Kueue &amp; DRA Enhancements:</strong> New <strong>Cluster queue utilization</strong> tab (GA) and <strong>Workloads</strong> tab (<code>gpuaas</code>, TP) under <em>Observe &amp; monitor → Infrastructure</em>; Kueue GPU Showback metrics (TP); DRA MIG via <code>HardwareProfile.spec.dra.resourceClaimTemplateName</code> (TP).</li>
+  <li><strong>Accelerator Lifecycle:</strong> Day-0 support for NVIDIA Vera Rubin NVL72 (ConnectX-9 RDMA); <strong>Intel Gaudi deprecated in 3.6</strong> (planned removal in 3.7).</li>
+</ul>"""
+
+    parts.append(f"""
+<section id="rhoai36">
+  {sec_head("__ICO_RH_AI__", "RHOAI 3.6 Upgrades", "New GPU, Serving &amp; llm-d 1.0 Capabilities (3.6 GA)")}
+  <p class="lede">ClusterServingRuntimes, shared RWX <code>pvcRef</code> caches, KEDA replacing removed WVA, Hierarchical KV tiering, OpenAI Batch API, and DRA MIG.</p>
+  {pt.fold_note("RHOAI 3.6 GPU &amp; Distributed Serving Changes (GA / TP / Removals)", rhoai_36_gpu_notes, kind="info", hint="6 major 3.6 updates")}
+  {pt.fold_code("RHOAI 3.6 YAML: LocalModelNamespaceCache (pvcRef), ClusterServingRuntime &amp; DRA MIG", rhoai_36_gpu_yaml, "YAML")}
+</section>
+""")
+
     parts.append(f"""
 <section id="audit">
   {sec_head("__ICO_STD_CHECKLIST__", "Governance &amp; Provenance", "Sources and references")}
   <p class="lede">See the documentation for GPU scheduling and serving.</p>
-  {pt.fold_note("Verified RHOAI 3.5 Documentation &amp; Live Cluster Sources", sources_body, kind="ok", hint="Expand sources")}
+  {pt.fold_note("Verified RHOAI 3.6 &amp; 3.5 Documentation &amp; Live Cluster Sources", sources_body, kind="ok", hint="Expand sources")}
 </section>
 """)
 
@@ -1110,25 +1165,26 @@ def main() -> None:
         ("step6", "06", "RHBoK / Kueue"),
         ("step7", "07", "llm-d Serving"),
         ("step8", "08", "Telemetry & Verify"),
+        ("rhoai36", "36", "RHOAI 3.6 Upgrades"),
         ("troubleshooting", "TS", "Troubleshooting"),
         ("audit", "AU", "Audit & Sources"),
     ]
 
     badges_html = (
-        '<span class="chip v">RHOAI 3.5</span>'
-        '<span class="chip d">OCP 4.20–4.22</span>'
+        '<span class="chip v">RHOAI 3.6.0 GA · vLLM 0.31</span>'
+        '<span class="chip d">OCP 4.22 · llm-d 1.0</span>'
         '<span class="chip v">L40S 48GB Live Profile</span>'
-        '<span class="chip tp">llm-d Topologies (TP)</span>'
-        '<span class="chip dark">Module 02 of 07</span>'
+        '<span class="chip tp">KEDA · CSR · DRA MIG</span>'
+        '<span class="chip dark">Module 02 · Serving</span>'
     )
 
     verified_html = pt.fold_note(
-        "PoC Scope &amp; Target Environment Baseline (RHOAI 3.5 + NVIDIA L40S / H100)",
+        "PoC Scope &amp; Target Environment Baseline (RHOAI 3.6 + NVIDIA L40S / H100)",
         (
             "<ul>"
-            "<li><strong>Platform:</strong> Red Hat OpenShift 4.20&ndash;4.22 + Red Hat OpenShift AI 3.5 Self-Managed.</li>"
-            "<li><strong>Reference GPU Node:</strong> AWS <code>g6e.2xlarge</code> (1&times; NVIDIA L40S 48 GB, Ada SM89) with scale-out guidance for H100 (SM90) &amp; B200 (SM100).</li>"
-            "<li><strong>Storage &amp; Scheduling:</strong> ODF CephFS RWX (<code>ocs-storagecluster-cephfs</code>), <code>HardwareProfile</code> (<code>infrastructure.opendatahub.io/v1</code>), Red Hat build of Kueue (RHBoK), and Distributed Inference with <code>llm-d</code>.</li>"
+            "<li><strong>Platform:</strong> Red Hat OpenShift 4.22 + Red Hat OpenShift AI 3.6.0 GA (and 3.5.x).</li>"
+            "<li><strong>Reference GPU Node:</strong> AWS <code>g6e.2xlarge</code> (1&times; NVIDIA L40S 48 GB, Ada SM89) with scale-out guidance for H100 (SM90), B200 (SM100) &amp; Vera Rubin NVL72.</li>"
+            "<li><strong>Storage &amp; Scheduling:</strong> ODF CephFS RWX (<code>ocs-storagecluster-cephfs</code>), <code>LocalModelNamespaceCache</code> (<code>pvcRef</code>), 11 built-in <code>ClusterServingRuntime</code>s, <code>HardwareProfile</code> (<code>infrastructure.opendatahub.io/v1</code> + DRA MIG TP), Kueue Cluster Queue Utilization, KEDA autoscaling (replaces removed WVA), and <code>llm-d</code> 1.0.</li>"
             "</ul>"
         ),
         kind="ok",
@@ -1138,13 +1194,13 @@ def main() -> None:
     pt.render_subguide(
         module_id="gpu",
         page_title="GPU Management, Hardware Profiles & Distributed Serving",
-        eyebrow="Red Hat OpenShift AI 3.5 · Module 02 Runbook",
+        eyebrow="Red Hat OpenShift AI 3.6 · Module 02 Runbook",
         h1="GPU Management, Hardware Profiles & Distributed Serving",
-        subtitle='Set up GPU nodes, stage Qwen weights and serve the model.',
+        subtitle='Set up GPU nodes, stage Qwen weights on RWX cache, and serve with ClusterServingRuntimes & llm-d 1.0.',
         badges_html=badges_html,
         skus=[
-            ("ICO_RH_OPENSHIFT", "OpenShift 4.20–4.22"),
-            ("ICO_RH_AI", "OpenShift AI 3.5"),
+            ("ICO_RH_OPENSHIFT", "OpenShift 4.22"),
+            ("ICO_RH_AI", "OpenShift AI 3.6.0"),
         ],
         comps=[
             ("ICO_STD_GPU", "NVIDIA GPU Operator"),

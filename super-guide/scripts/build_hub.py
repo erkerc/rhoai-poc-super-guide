@@ -146,7 +146,7 @@ def build_e2e_svg() -> str:
 
   <!-- Layer 3: Inference & GPU Infrastructure Plane -->
   <rect x="14" y="240" width="912" height="114" rx="8" fill="#f7f7f7" stroke="#d5d5d5"/>
-  <text x="28" y="259" font-family="Red Hat Display,sans-serif" font-size="10.5" font-weight="700" fill="#151515" letter-spacing="1">OPENSHIFT AI 3.5 ACCELERATOR, SERVING &amp; STORAGE FOUNDATION</text>
+  <text x="28" y="259" font-family="Red Hat Display,sans-serif" font-size="10.5" font-weight="700" fill="#151515" letter-spacing="1">OPENSHIFT AI 3.6 ACCELERATOR, SERVING &amp; STORAGE FOUNDATION</text>
 
   <g class="arch-node" data-mod="gpu" data-href="guides/gpu-management-runbook.html" data-tip="02 GPU Management &amp; Serving (single-GPU path verified) — NVIDIA GPU Operator, HardwareProfiles (NVidia GPU L40s 48GB / g6e.2xlarge), Kueue queues, RWX CephFS model weights, vLLM (Marlin NVFP4/FP8), and llm-d EPP routing.">
     <rect x="28" y="270" width="380" height="70" rx="6" fill="#ffffff" stroke="#3e8635" stroke-width="1.5"/>
@@ -252,6 +252,18 @@ def build_hub() -> Path:
         for module in modules for label, url in module.get("consoleLinks", {}).items()
     )
     console_drawer = poc_theme.fold_note("Open cluster resources", console_links)
+    rhoai36_drawer = poc_theme.fold_note(
+        "What's New in Red Hat OpenShift AI 3.6 GA (Platform & Module Highlights)",
+        """<ul>
+          <li><strong>Platform (Module 00 / G0):</strong> <code>DataScienceCluster</code> v3 API (<code>aiHub</code>, <code>dashboard.standard</code> / <code>maasPortal</code>, <code>data.featureStore</code> / <code>dataRegistry</code>; retired <code>trainingoperator</code>, <code>llamastackoperator</code>, <code>kserve.wva</code>), <code>rhai-cli</code> pre-upgrade lint, automatic operand <code>NetworkPolicy</code> (CIS 5.3.2), Central TLS Profile, and RHCL <code>1.5.1+</code> requirement.</li>
+          <li><strong>MaaS &amp; External Models (Modules 01 / 08):</strong> External model egress <strong>GA</strong>, <strong>Praxis ExtProc</strong>, Loki-based showback <strong>GA</strong>, MaaS Guardrails <strong>GA</strong> (<code>AIGuardrail</code>), Dashboard external-model CRUD (TP), non-default tenant external models (TP), MaaS Portal (TP), Embedding models (TP), Inference Priority (TP), and Bulk API Key Revocation.</li>
+          <li><strong>Serving &amp; GPU (Module 02):</strong> 11 built-in <code>ClusterServingRuntime</code>s (<code>v3-6-0-csr-kserve-*</code>), shared RWX <code>LocalModelNamespaceCache.spec.pvcRef</code> (GA), KEDA autoscaling replacing removed WVA, llm-d 1.0 (Hierarchical KV Tiering, InfiniBand P/D Disaggregation, OpenAI Batch API <code>/v1/batches</code>, Tool-Calling Observability, KServe Audit Logs), Kueue Cluster Queue Utilization (GA), and DRA MIG (TP).</li>
+          <li><strong>MCP &amp; Agents (Modules 03 / 04):</strong> MCP Lifecycle Operator <strong>GA</strong>, Feast MCP Server <strong>GA</strong>, Gen AI Studio <strong>GA</strong>, AutoRAG <strong>GA</strong> (OCR &amp; audio), <strong>FMS Guardrails removed</strong> (NeMo Guardrails sole runtime + built-in offline CPU profiles), Red Hat OpenShell (TP), and callable Playground agents via Agent Sandbox (DP).</li>
+          <li><strong>MLflow, EvalHub &amp; Workbenches (Modules 05 / 06 / 07):</strong> MLflow <code>3.17.0</code> + dedicated <em>Agent observability</em> nav + streaming/workspace-isolated artifacts + Skill Registry (TP); EvalHub LightEval &amp; AISI Inspect AI (GA) + HF Hub/Git data + Python-native TrustyAI (PostgreSQL) + <code>spec.mlflow.tls.caBundle</code> replacing removed <code>MLFLOW_INSECURE_SKIP_VERIFY</code>; minimal multi-arch workbenches (<code>Jupyter CPU universal</code>, <code>Code Server CPU</code>), GitHub Copilot in <code>code-server</code> (GA), Connection Verification (GA), and Workbenches 2.0 (DP).</li>
+        </ul>""",
+        kind="info",
+        hint="RHOAI 3.6 GA summary",
+    )
 
     plugin_snippet = """# 1. Create a new module script using shared/poc_theme.py:
 #    scripts/build_<id>_guide.py
@@ -513,7 +525,8 @@ python3 scripts/build_hub.py"""
 
   <section id="validation">
     <h2>Quick links &amp; notes</h2>
-    <p class="lede">Start MLflow before EvalHub. <a href="guides/agent-management-runbook.html#playground-mcp">Playground tools</a> · <a href="guides/agent-management-runbook.html#mortgage-3730">Mortgage #3730</a></p>
+    <p class="lede">Start MLflow before EvalHub. On RHOAI 3.6, use RHCL 1.5.1+ and DSC v3. <a href="guides/agent-management-runbook.html#playground-mcp">Playground tools</a> · <a href="guides/agent-management-runbook.html#mortgage-3730">Mortgage #3730</a></p>
+    {rhoai36_drawer}
     {console_drawer}
     {plugin_drawer}
   </section>

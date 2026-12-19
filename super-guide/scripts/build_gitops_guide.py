@@ -583,7 +583,7 @@ def main() -> None:
     ]
 
     badges_html = (
-        '<span class="chip v">Live-Tested (OCP 4.22.22)</span>'
+        '<span class="chip v">RHOAI 3.6.0 · DSC v3 · RHCL 1.5.1</span>'
         '<span class="chip d">Kustomize + GitOps</span>'
         '<span class="chip d">3 Overlays · 8 Submodules</span>'
         '<span class="chip dark">Guide G0 · Automation</span>'
@@ -605,14 +605,14 @@ def main() -> None:
     pt.render_subguide(
         module_id="gitops",
         page_title="GitOps & Kustomize Automation Guide (Platform + 8 PoC Submodules)",
-        eyebrow="Red Hat OpenShift AI 3.5 · Dedicated GitOps & Kustomize Guide (G0)",
+        eyebrow="Red Hat OpenShift AI 3.6 · Dedicated GitOps & Kustomize Guide (G0)",
         h1="GitOps & Kustomize Automation Guide",
-        subtitle="Kustomize overlays, versions.env channel selection, and modular PoC submodules in gitops/.",
+        subtitle="RHOAI 3.6 (DSC v3) Kustomize overlays, versions.env channel selection, and 8 modular PoC submodules in gitops/.",
         badges_html=badges_html,
         skus=[
             ("ICO_RH_OPENSHIFT", "OpenShift 4.22"),
-            ("ICO_RH_AI", "OpenShift AI 3.5.4"),
-            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5"),
+            ("ICO_RH_AI", "OpenShift AI 3.6.0"),
+            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5.1"),
         ],
         comps=[
             ("ICO_COMP_PLUGIN", "Kustomize v5"),

@@ -1,3 +1,6 @@
+# RHOAI 3.6: LightEval & AISI Inspect AI are now GA built-in providers!
+# BREAKING CHANGE in 3.6: MLFLOW_INSECURE_SKIP_VERIFY=true is REMOVED.
+# For custom/self-signed external MLflow routes, configure `spec.mlflow.tls.caBundle`.
 apiVersion: trustyai.opendatahub.io/v1
 kind: EvalHub
 metadata:
@@ -10,6 +13,9 @@ spec:
   providers:
     - lm-evaluation-harness
     - garak
+    - lighteval
+    - inspect
+    - guidellm
   env:
     - name: MLFLOW_TRACKING_URI
       value: https://mlflow.redhat-ods-applications.svc.cluster.local:8443

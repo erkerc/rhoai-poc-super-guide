@@ -4,8 +4,8 @@
   "subtitle": "Choose a track or open a module to build your OpenShift AI proof of concept.",
   "platformBaseline": {
     "ocp": "4.22",
-    "rhoai": "3.5.4",
-    "rhcl": "1.5.0",
+    "rhoai": "3.6.0",
+    "rhcl": "1.5.1",
     "coo": "1.5.5",
     "loki": "6.7.0",
     "otel": "0.158.0"
@@ -78,15 +78,15 @@
       "href": "guides/platform-operators-runbook.html",
       "icon": "ICO_COMP_OPERATOR",
       "badgeType": "sku",
-      "status": "Live-tested (OCP 4.22.22)",
+      "status": "RHOAI 3.6.0 GA · DSC v3",
       "statusClass": "v",
       "duration": "15–25 min",
-      "summary": "Direct oc commands & Console YAML for RHOAI 3.5, RHCL, optional GPU, and Dashboard UI.",
+      "summary": "Direct oc CLI & Console YAML for RHOAI 3.6 (DSC v3), RHCL 1.5.1+, rhai-cli lint, GPU, and UI flags.",
       "capabilities": [
-        "Pure oc CLI & YAML",
-        "Channel Selector",
-        "RHCL Plugin & UI Flags",
-        "Dependency Checks"
+        "DSC v3 & rhai-cli",
+        "RHCL 1.5.1+ & Plugin",
+        "NetworkPolicies GA",
+        "Channel Selector"
       ],
       "prerequisites": [
         "OpenShift 4.22",
@@ -111,10 +111,10 @@
       "href": "guides/gitops-kustomize-runbook.html",
       "icon": "ICO_COMP_PLUGIN",
       "badgeType": "comp",
-      "status": "Live-tested (3 overlays · 8 modules)",
+      "status": "RHOAI 3.6.0 (3 overlays · 8 modules)",
       "statusClass": "v",
       "duration": "15–30 min",
-      "summary": "Kustomize overlays, versions.env, all 8 PoC submodules, and Argo CD sync waves.",
+      "summary": "RHOAI 3.6 DSC v3 Kustomize overlays, versions.env, all 8 PoC submodules, and Argo CD sync waves.",
       "capabilities": [
         "Kustomize Overlays",
         "All 8 Submodules",
@@ -181,12 +181,12 @@
       "status": "Qwen automatic tool calling passed",
       "statusClass": "v",
       "duration": "35\u201350 min",
-      "summary": "Stage model weights and serve Qwen on an L40S GPU.",
+      "summary": "Stage model weights on shared RWX cache, serve Qwen via llm-d 1.0 & ClusterServingRuntimes, scale with KEDA.",
       "capabilities": [
-        "HardwareProfiles",
-        "RWX Model Cache",
-        "Kueue Quotas",
-        "llm-d Routing"
+        "ClusterServingRuntimes",
+        "KEDA & KV Tiering",
+        "Kueue / DRA MIG",
+        "llm-d 1.0 & Batch API"
       ],
       "prerequisites": [
         "NFD Operator",
@@ -225,12 +225,12 @@
       "status": "OGX gateway tool invocation verified",
       "statusClass": "v",
       "duration": "40\u201355 min",
-      "summary": "Register an MCP server and call its tools through the gateway.",
+      "summary": "Deploy MCP servers (Lifecycle Operator GA), Feast MCP, and enforce RHCL gateway guardrails.",
       "capabilities": [
-        "MCP Gateway",
-        "MCP Lifecycle",
-        "MCP Catalog",
-        "Virtual Servers"
+        "MCP Lifecycle (GA)",
+        "MCP Gateway & Audit",
+        "Feast MCP Server",
+        "NetworkPolicy Ingress"
       ],
       "prerequisites": [
         "RHOAI 3.5",
@@ -272,12 +272,12 @@
       "status": "OGX called poc_status through the gateway",
       "statusClass": "tp",
       "duration": "40\u201355 min",
-      "summary": "Run a Playground agent with Qwen and two mortgage tools.",
+      "summary": "Run Gen AI Studio (GA), AutoRAG (GA), MaaS AIGuardrails (GA), NeMo (sole runtime), and OpenShell.",
       "capabilities": [
-        "GenAI Playground",
-        "Llama Stack / OGX",
-        "FMS & NeMo Rails",
-        "Sandboxed Agents"
+        "Gen AI Studio (GA)",
+        "MaaS AIGuardrail (GA)",
+        "AutoRAG & OGX",
+        "OpenShell (TP)"
       ],
       "prerequisites": [
         "MaaS Endpoint",
@@ -320,12 +320,12 @@
       "status": "Tracking, artifacts and model version passed",
       "statusClass": "tp",
       "duration": "30\u201345 min",
-      "summary": "Log experiments, trace model calls, and register a model version.",
+      "summary": "Track experiments & Agent Observability in MLflow 3.17, Skill Registry (TP), and AI Hub / Data Registry.",
       "capabilities": [
-        "MLflow 3.14",
-        "GenAI Tracing",
-        "Model Registry",
-        "Model Catalog"
+        "MLflow 3.17 & Traces",
+        "Skill Registry (TP)",
+        "AI Hub Catalog",
+        "Data Registry (TP)"
       ],
       "prerequisites": [
         "RHOAI 3.5",
@@ -364,12 +364,12 @@
       "status": "GuideLLM benchmark completed",
       "statusClass": "v",
       "duration": "30\u201345 min",
-      "summary": "Run an evaluation and measure model latency with GuideLLM.",
+      "summary": "Run LightEval, Inspect AI, LMEval, Garak & GuideLLM with HF Hub/Git datasets and Python-native TrustyAI.",
       "capabilities": [
-        "EvalHub v0.3",
-        "LMEval & Garak",
-        "GuideLLM SLOs",
-        "Release Gates"
+        "LightEval & Inspect AI",
+        "HF Hub & Git Data",
+        "Collections & OTel",
+        "GuideLLM & PG TrustyAI"
       ],
       "prerequisites": [
         "TrustyAI Operator",
@@ -407,12 +407,12 @@
       "status": "Launch prerequisites missing",
       "statusClass": "tp",
       "duration": "30\u201340 min",
-      "summary": "Launch a workbench with persistent storage and connect it to your model.",
+      "summary": "Launch minimal multi-arch workbenches (ARM64/x86), GitHub Copilot in code-server, and preview Workbenches 2.0.",
       "capabilities": [
-        "Jupyter / VSCode",
-        "Custom Images",
-        "Trusted CA Certs",
-        "Project Storage"
+        "Minimal Multi-Arch",
+        "GitHub Copilot (GA)",
+        "Connection Verify (GA)",
+        "Workbenches 2.0 (DP)"
       ],
       "prerequisites": [
         "RHOAI 3.5 Dashboard",
@@ -438,15 +438,15 @@
       "href": "guides/external-models-runbook.html",
       "icon": "ICO_STD_ORCHESTRATION",
       "badgeType": "comp",
-      "status": "RHOAI 3.5.4 CRDs verified",
-      "statusClass": "tp",
+      "status": "External Egress GA (RHOAI 3.6.0)",
+      "statusClass": "v",
       "duration": "25–35 min",
-      "summary": "Expose OpenAI, Anthropic Claude, Azure, Vertex AI & Bedrock through MaaS with native API passthrough.",
+      "summary": "Govern OpenAI, Anthropic Claude & cloud LLMs via MaaS (GA in 3.6), Praxis ExtProc, and API passthrough.",
       "capabilities": [
-        "ExternalProvider / Model",
-        "OpenAI & Claude Passthrough",
-        "Claude Code Single-URL",
-        "Weighted Multi-Provider"
+        "External Egress (GA)",
+        "Praxis & Passthrough",
+        "Dashboard CRUD (TP)",
+        "Claude Code Single-URL"
       ],
       "prerequisites": [
         "RHOAI 3.5.4 MaaS",

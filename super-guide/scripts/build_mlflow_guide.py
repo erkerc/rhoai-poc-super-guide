@@ -939,6 +939,22 @@ oc get maasmodelref granite-3-8b-enterprise-rag -n my-ds-project -o wide"""
   <li><code>deliverables/model-catalog-registry-production-guide.html</code> — Audited legacy deliverable for external HA PostgreSQL, <code>v1beta1</code> CR fields, proxy mechanics, and 1-replica HA architecture.</li>
 </ul>"""
 
+    rhoai36_mlflow = """<ul>
+  <li><strong>MLflow 3.17.0 &amp; Dedicated Agent Observability Nav (GA):</strong> GenAI traces, evaluations, prompts, and feedback move to <strong>Observe &amp; monitor → Agent observability</strong> (the old view toggle inside <em>Experiments</em> is removed).</li>
+  <li><strong>High-Scale Traces &amp; Streaming Artifacts (GA):</strong> Denormalized trace/span analytics + nightly SQL rollups keep million-trace views responsive; constant-memory streaming uploads with atomic visibility and automatic presigned S3/Azure/GCS URLs.</li>
+  <li><strong>Workspace-Aware Artifact Serving (GA):</strong> Combine <code>--artifacts-only</code> + <code>--enable-workspaces</code> + <code>--workspace-store-uri</code> so MLflow Operator deploys an isolated artifacts-only Deployment/HTTPRoute enforcing workspace RBAC (fails closed if workspace store is unreachable).</li>
+  <li><strong>Skill Registry (Tech Preview):</strong> Register, version, alias, tag, and download reusable <code>SKILL.md</code> AI agent skills from Git, OCI images, ZIP archives, or MLflow artifacts with workspace RBAC.</li>
+  <li><strong>AI Hub &amp; Data Registry (DSC v3):</strong> <code>spec.components.modelregistry</code> is renamed to <code>spec.components.aiHub</code> (<code>instancesNamespace</code>); Model Catalog simplifies into two default categories (<strong>Red Hat Validated Models</strong> &amp; <strong>Other Models</strong>); <strong>Data Registry (TP)</strong> adds Iceberg REST metadata discovery under <code>spec.components.data.dataRegistry</code>.</li>
+</ul>"""
+
+    parts.append(
+        f'<section id="rhoai36">\n'
+        f'  {step_header("36", "RHOAI 3.6 Upgrades", "MLflow 3.17, Agent Observability, Skill Registry &amp; AI Hub", "ICO_RH_AI", checkable=False)}\n'
+        f'  <p class="lede">MLflow upgrades to 3.17.0 with dedicated Agent Observability, streaming/workspace-isolated artifacts, Skill Registry (TP), and DSC v3 AI Hub.</p>\n'
+        f'  {pt.fold_note("What&#39;s New in RHOAI 3.6 for MLflow, AI Hub &amp; Data Registry", rhoai36_mlflow, kind="info", hint="5 major 3.6 updates")}\n'
+        f'</section>'
+    )
+
     parts.append(
         f'<section id="sources">\n'
         f'  {step_header("REF", "Provenance", "Documentation and wiki references", "ICO_STD_CHECKLIST", checkable=False)}\n'
@@ -960,28 +976,29 @@ def main() -> None:
         ("step-5", "05", "Model Registry & Catalog"),
         ("step-6", "06", "EvalHub Integration"),
         ("step-7", "07", "ModelCar & Promotion"),
+        ("rhoai36", "36", "RHOAI 3.6 Updates"),
         ("troubleshooting", "TS", "Troubleshooting"),
         ("sources", "REF", "Sources"),
     ]
 
     badges_html = (
-        '<span class="chip v">RHOAI 3.5.4 · MLflow 3.14.0</span>'
-        '<span class="chip d">Model Registry v0.3.10</span>'
-        '<span class="chip dark">K8s RBAC Workspaces</span>'
-        '<span class="chip tp">GenAI Tracing &amp; EvalCards</span>'
+        '<span class="chip v">RHOAI 3.6.0 · MLflow 3.17.0</span>'
+        '<span class="chip d">AI Hub (DSC v3) · v0.3.17</span>'
+        '<span class="chip dark">Agent Observability · Streaming</span>'
+        '<span class="chip tp">Skill Registry · Data Registry</span>'
     )
 
     out = pt.render_subguide(
         module_id="mlflow",
         page_title="05 · MLflow & Model Registry",
-        eyebrow="MODULE 05 · EXPERIMENT TRACKING, TRACING & GOVERNANCE · RHOAI 3.5",
-        h1="MLflow, GenAI Tracing & Model Registry",
-        subtitle='Track a run, trace a model call and register a model version.',
+        eyebrow="MODULE 05 · EXPERIMENT TRACKING, AGENT OBSERVABILITY & AI HUB · RHOAI 3.6",
+        h1="MLflow, Agent Observability &amp; AI Hub Registry",
+        subtitle='Track runs, inspect Agent Observability in MLflow 3.17, register models & agent skills.',
         badges_html=badges_html,
         skus=[
-            ("ICO_RH_AI", "Red Hat OpenShift AI 3.5"),
-            ("ICO_RH_OPENSHIFT", "OpenShift Container Platform"),
-            ("ICO_RH_CONNECTIVITY_LINK", "RH Connectivity Link (MaaS)"),
+            ("ICO_RH_AI", "Red Hat OpenShift AI 3.6.0"),
+            ("ICO_RH_OPENSHIFT", "OpenShift 4.22"),
+            ("ICO_RH_CONNECTIVITY_LINK", "RH Connectivity Link 1.5.1+"),
         ],
         comps=[
             ("ICO_COMP_OPERATOR", "MLflow Operator"),

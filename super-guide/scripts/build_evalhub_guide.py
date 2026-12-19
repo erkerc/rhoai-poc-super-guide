@@ -994,8 +994,54 @@ sys.exit(0 if (quality_ok and slo_ok) else 1)"""
         + '</div>\n'
         + '<div class="tw"><table id="tTable"><thead><tr><th>Symptom / Error</th><th>Root Cause</th><th>Verified Fix</th></tr></thead><tbody>\n'
         + rows_html
+        + '\n<tr data-cat="mlflow"><td><strong>RHOAI 3.6 Breaking Change:</strong> All MLflow jobs fail with <code>HTTP 400 x509: unknown authority</code> after upgrade</td><td>RHOAI 3.6 removed <code>MLFLOW_INSECURE_SKIP_VERIFY=true</code> and the generated CA bundle omits default self-signed ingress CA.</td><td>Copy <code>openshift-config-managed/default-ingress-cert</code> into a ConfigMap in the EvalHub namespace, reference it in <code>EvalHub.spec.mlflow.tls.caBundle</code>, and restart EvalHub pods.</td></tr>'
+        + '\n<tr data-cat="garak"><td><strong>RHOAI 3.6:</strong> <code>garak-kfp</code> jobs fail with <code>401</code> or <code>ConnectTimeoutError</code> reaching DSPA</td><td>Port 8443 requires a token the job cannot send, and default DSP NetworkPolicy blocks port 8888.</td><td>Set <code>kfp_config.endpoint</code> to <code>https://ds-pipeline-dspa.&lt;ns&gt;.svc.cluster.local:8888</code> and add a <code>NetworkPolicy</code> allowing <code>app=evalhub,component=evaluation-job</code> pods to TCP port <code>8888</code>.</td></tr>'
+        + '\n<tr data-cat="lmeval"><td><strong>RHOAI 3.6:</strong> <code>ifeval</code> fails with <code>Feature type &#39;Json&#39; not found</code></td><td>LMES <code>datasets</code> library lacks <code>Json</code> feature support for <code>google/IFEval</code>.</td><td>Use the <code>leaderboard_ifeval</code> benchmark instead (or stage a pre-processed offline dataset).</td></tr>'
         + '\n</tbody></table></div>\n'
         + '</section>'
+    )
+
+    rhoai36_eval_notes = """<ul>
+  <li><strong>LightEval &amp; AISI Inspect AI Providers (GA):</strong> Enterprise-signed Red Hat containers for multilingual/math/instruction evaluation (<code>lighteval</code>) and UK/US AISI safety/reasoning/coding evaluations (<code>inspect</code>) with regulatory EvalCards.</li>
+  <li><strong>Hugging Face Hub &amp; Git Data Sources (GA):</strong> Point jobs directly at public/gated HF Hub datasets or Git repos (<code>test_data_ref.git</code> with branch/tag/SHA provenance and optional private-repo Secret) without staging to S3.</li>
+  <li><strong>K8s Lifecycle Events &amp; <code>metrics_schema</code> (GA):</strong> EvalHub emits native Kubernetes Events + Job labels/annotations and returns typed <code>metrics_schema</code> (<code>numeric</code>, <code>categorical</code>, <code>array_ordered</code>, <code>array_unordered</code>, <code>time_series</code>).</li>
+  <li><strong>Python-Native TrustyAI Service + PostgreSQL Backend (GA):</strong> Replaces legacy Java core with drop-in Python runtime + PostgreSQL support (no separate MariaDB required).</li>
+  <li><strong>Dashboard Benchmark Collections, Failure Diagnostics &amp; OTel Traces (TP):</strong> Run curated collections (<code>tool-use-v1</code>, <code>multimodal-v1</code>, <code>software-v1</code>, <code>trustworthiness-v1</code>), inspect inline pod logs &amp; failure origins in UI, and trace per-phase spans (<code>evalhub.evaluation.inference</code>).</li>
+  <li><strong>Breaking Change:</strong> <code>MLFLOW_INSECURE_SKIP_VERIFY=true</code> is <strong>removed in 3.6</strong> — use <code>EvalHub.spec.mlflow.tls.caBundle</code> instead.</li>
+</ul>"""
+
+    rhoai36_eval_yaml = """# RHOAI 3.6 EvalHub CR with LightEval, Inspect AI, and TLS CA bundle for external MLflow
+apiVersion: trustyai.opendatahub.io/v1
+kind: EvalHub
+metadata:
+  name: evalhub
+  namespace: redhat-ods-applications
+spec:
+  replicas: 1
+  database:
+    type: sqlite
+  providers:
+    - lm-evaluation-harness
+    - lighteval
+    - inspect
+    - garak
+    - guidellm
+  mlflow:
+    tls:
+      caBundle:
+        configMapName: mlflow-ingress-ca
+        key: ca-bundle.crt
+  env:
+    - name: MLFLOW_TRACKING_URI
+      value: https://mlflow.redhat-ods-applications.svc.cluster.local:8443"""
+
+    parts.append(
+        '<section id="rhoai36">\n'
+        + sec_head("ICO_RH_AI", "RHOAI 3.6 Upgrades", "LightEval, Inspect AI, HF/Git Data &amp; Python TrustyAI")
+        + '<p class="lede">New GA providers (LightEval &amp; AISI Inspect AI), HF Hub/Git data sources, Python-native TrustyAI with PostgreSQL, and <code>spec.mlflow.tls.caBundle</code> replacing <code>MLFLOW_INSECURE_SKIP_VERIFY</code>.</p>\n'
+        + pt.fold_note("RHOAI 3.6 EvalHub &amp; TrustyAI Changes (GA / TP / Breaking)", rhoai36_eval_notes, kind="info", hint="6 major 3.6 updates")
+        + pt.fold_code("RHOAI 3.6 EvalHub YAML (LightEval + Inspect AI + MLflow CA Bundle)", rhoai36_eval_yaml, "YAML")
+        + "\n</section>"
     )
 
     # ── LEGACY DELIVERABLE AUDIT & SOURCES ───────────────────────────────────
@@ -1029,14 +1075,13 @@ sys.exit(0 if (quality_ok and slo_ok) else 1)"""
 
 def main() -> None:
     badges_html = (
-        '<span class="chip v">EvalHub · service 1.0.0</span>'
-        '<span class="chip v">LM-Eval v0.4.8 · Garak GA</span>'
-        '<span class="chip d">GuideLLM v0.7.3</span>'
-        '<span class="chip tp">LMEvalJob CR Deprecated in 3.5</span>'
-        '<span class="chip dark">RHOAI 3.5 · Offline Edition</span>'
+        '<span class="chip v">RHOAI 3.6.0 · LightEval &amp; Inspect AI GA</span>'
+        '<span class="chip v">LM-Eval v0.4.8 · Garak · Python TrustyAI</span>'
+        '<span class="chip d">GuideLLM · HF Hub &amp; Git Data</span>'
+        '<span class="chip tp">Collections · OTel Traces (TP)</span>'
     )
 
-    verified_html = ('<p class="attention"><strong>Before a long benchmark</strong> Run a 30-second smoke test against the model endpoint.</p>')
+    verified_html = ('<p class="attention"><strong>Before a long benchmark</strong> Run a 30-second smoke test against the model endpoint. On RHOAI 3.6, replace removed <code>MLFLOW_INSECURE_SKIP_VERIFY</code> with <code>spec.mlflow.tls.caBundle</code>.</p>')
 
     rail_items = [
         ("overview", "00", "Architecture & Scope"),
@@ -1048,6 +1093,7 @@ def main() -> None:
         ("step-6", "06", "GuideLLM Stack Setup"),
         ("step-7", "07", "MaaS Latency Sweeps"),
         ("step-8", "08", "Release Gate Matrix"),
+        ("rhoai36", "36", "RHOAI 3.6 Updates"),
         ("troubleshooting", "TR", "Troubleshooting"),
         ("audit-sources", "AU", "Audit & Sources"),
     ]
@@ -1055,14 +1101,14 @@ def main() -> None:
     out = pt.render_subguide(
         module_id="evalhub",
         page_title="EvalHub & Performance Benchmarking",
-        eyebrow="Red Hat OpenShift AI 3.5 · Module 06 · TrustyAI & GuideLLM",
+        eyebrow="Red Hat OpenShift AI 3.6 · Module 06 · TrustyAI, LightEval, Inspect AI & GuideLLM",
         h1="EvalHub & LLM Performance Benchmarking",
-        subtitle='Evaluate model quality and measure latency and throughput.',
+        subtitle='Evaluate models with LightEval, AISI Inspect AI, LM-Eval, Garak & GuideLLM on Python-native TrustyAI.',
         badges_html=badges_html,
         skus=[
-            ("ICO_RH_OPENSHIFT", "OpenShift 4.19+"),
-            ("ICO_RH_AI", "OpenShift AI 3.5"),
-            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.4"),
+            ("ICO_RH_OPENSHIFT", "OpenShift 4.22"),
+            ("ICO_RH_AI", "OpenShift AI 3.6.0"),
+            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5.1+"),
         ],
         comps=[
             ("ICO_COMP_OPERATOR", "TrustyAI & EvalHub"),

@@ -1316,6 +1316,9 @@ oc get mcpservers --all-namespaces"""
         ("auth", "Revoked tool call returns <code>likely a legacy SSE server</code>", "Misleading error text for an Authorino CEL 4xx authorization denial on <code>tools/call</code>.", "Expected denial—grant role in Keycloak and re-authenticate for a fresh JWT, or configure ES256 wristbands to hide the tool from <code>tools/list</code>."),
         ("auth", "Old AuthPolicy rules remain active after edit / changes ignored", "<code>oc apply</code> merged old and new rules, or <code>kuadrant-operator-controller-manager</code> pod is down.", "Compare the desired policy with the live rules and update the same named policy in place; verify all pods in <code>kuadrant-system</code> (including <code>authorino</code>) are Running."),
         ("observability", "No OTel traces or missing JSON audit log fields", "<code>NetworkPolicy</code> blocks OTLP port <code>4318</code>, or default Ingress controller reconciled away <code>MeshConfig</code>.", "Allow <code>mcp-gateway</code> → collector egress on <code>4318</code>; use OpenShift Service Mesh for <code>envoyFileAccessLog</code> and inject <code>x-auth-identity</code> on both listeners."),
+        ("gateway", "<strong>RHOAI 3.6:</strong> MCP gateway tool calls return <code>HTTP 504</code> while registration &amp; discovery succeed", "Lifecycle Operator auto-creates a restrictive ingress <code>NetworkPolicy</code> allowing only the <code>MCPGatewayExtension</code> broker namespace, blocking Gateway data-plane pods in another namespace.", "Set explicit <code>spec.network.ingressFrom</code> peers on the <code>MCPServer</code> CR including the Lifecycle Operator, broker, Gateway data-plane namespace (e.g. <code>gateway-system</code>), and direct clients."),
+        ("catalog", "<strong>RHOAI 3.6:</strong> Dashboard blocks <strong>Deploy</strong> on OpenShift MCP server", "RHOAI 3.6 requires an MCP Gateway with guardrails configured before deploying the OpenShift MCP server from the Dashboard UI (CLI deploys are unaffected).", "Configure MCP Gateway guardrails using RHCL 1.5 <code>MCPGateway</code> CRs (note: <code>NemoGuardrails.spec.MCPGatewayConfig</code> is removed in 3.6)."),
+        ("gateway", "<strong>RHOAI 3.6 / RHCL 1.5:</strong> <code>mcp-gateway-controller</code> OOM-restarts delay reconciliation", "Known issue on RHOAI 3.6 with RHCL 1.5: controller can run out of memory temporarily during bursts.", "Wait for controller recovery (operations complete after restart); upgrade to RHCL 1.5.1+ and monitor <code>mcp-gateway-controller</code> memory."),
     ]
 
     ts_trs = "\n".join(
@@ -1354,6 +1357,49 @@ oc get mcpservers --all-namespaces"""
             lede="Filter by component or search for an error from the gateway.",
             icon_placeholder="__ICO_STD_ALERT__",
             body_html=ts_html,
+            track_step=False,
+        )
+    )
+
+    rhoai36_mcp_notes = """<ul>
+  <li><strong>MCP Lifecycle Operator is GA (RHOAI 3.6):</strong> Full Red Hat production support for deploying/managing <code>MCPServer</code> workloads (auto-creates Deployment, Service, least-privilege NetworkPolicy, and verifies the MCP endpoint). Gateway integration (<code>spec.gateway</code>) and AI Hub MCP Catalog remain Technology Preview.</li>
+  <li><strong>Feast MCP Server (GA):</strong> Connect MCP-compatible AI agents to Feature Store online features with OIDC + Kubernetes RBAC (enable in <code>FeatureStore</code> CR; discoverable in AI Hub MCP Catalog; included in disconnected catalogs).</li>
+  <li><strong>Guardrails Migration in 3.6:</strong> <code>NemoGuardrails.spec.MCPGatewayConfig</code> is <strong>removed</strong> in RHOAI 3.6 — migrate MCP Gateway guardrail enforcement to RHCL 1.5 <code>MCPGateway</code> CRs.</li>
+  <li><strong>Dashboard Security Gate (OpenShift MCP Server):</strong> The Dashboard disables <strong>Deploy</strong> for the Red Hat OpenShift MCP server until an MCP Gateway with guardrails is present.</li>
+</ul>"""
+
+    rhoai36_mcp_netpol = """# RHOAI 3.6 Workaround for HTTP 504 when Gateway data-plane runs in a separate namespace
+# Explicit spec.network.ingressFrom replaces the default Lifecycle Operator NetworkPolicy peers
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: poc-status
+  namespace: mcp-test
+spec:
+  network:
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: redhat-ods-applications  # Lifecycle Operator
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: mcp-system               # MCPGatewayExtension broker
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: gateway-system           # Gateway data-plane pods"""
+
+    parts.append(
+        step_section(
+            sid="rhoai36",
+            step_num="",
+            kicker="RHOAI 3.6 Upgrades",
+            title="MCP Lifecycle GA, Feast MCP &amp; NetworkPolicy Workaround",
+            lede="MCP Lifecycle Operator graduates to GA in RHOAI 3.6 alongside Feast MCP, Dashboard guardrails gating, and automatic operand NetworkPolicies.",
+            icon_placeholder="__ICO_RH_AI__",
+            body_html=(
+                pt.fold_note("What's New &amp; Changed for MCP in RHOAI 3.6", rhoai36_mcp_notes, kind="info", hint="4 key 3.6 updates")
+                + pt.fold_code("RHOAI 3.6 MCPServer spec.network.ingressFrom (Fixes Cross-Namespace 504)", rhoai36_mcp_netpol, "YAML")
+            ),
             track_step=False,
         )
     )
@@ -1401,28 +1447,29 @@ def main() -> None:
         ("s7", "07", "Tool AuthZ & Revoke"),
         ("s8", "08", "Audit Trail & OTel"),
         ("s9", "09", "E2E Validation"),
+        ("rhoai36", "36", "RHOAI 3.6 Updates"),
         ("troubleshoot", "TS", "Troubleshooting"),
         ("sources", "REF", "Sources"),
     ]
 
     badges_html = (
-        '<span class="chip tp">RHCL 1.5 gateway v1 · lifecycle v1alpha1</span>'
-        '<span class="chip d">RHOAI 3.5 · OCP 4.22+ (MCPLO) / 4.19–4.22 (GW)</span>'
-        '<span class="chip v">RHCL 1.4.1+ Required</span>'
+        '<span class="chip v">MCP Lifecycle Operator GA (RHOAI 3.6)</span>'
+        '<span class="chip tp">RHCL 1.5.1+ Gateway · Catalog (TP)</span>'
+        '<span class="chip d">Feast MCP GA · NetworkPolicies</span>'
         '<span class="chip dark">~100 min End-to-End</span>'
     )
 
     out = pt.render_subguide(
         module_id="mcp",
         page_title="03 · MCP Management",
-        eyebrow="Red Hat OpenShift AI 3.5 · Red Hat Connectivity Link 1.4.1+ · Module 03",
+        eyebrow="Red Hat OpenShift AI 3.6 · Red Hat Connectivity Link 1.5.1+ · Module 03",
         h1="MCP Management",
-        subtitle='Deploy an MCP server, register its tools and call them through the gateway.',
+        subtitle='Deploy MCP servers (Lifecycle Operator GA), connect Feast MCP, and govern tools through the gateway.',
         badges_html=badges_html,
         skus=[
             ("ICO_RH_OPENSHIFT", "OpenShift 4.22+"),
-            ("ICO_RH_AI", "Red Hat OpenShift AI 3.5"),
-            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.4.1+"),
+            ("ICO_RH_AI", "Red Hat OpenShift AI 3.6.0"),
+            ("ICO_RH_CONNECTIVITY_LINK", "Connectivity Link 1.5.1+"),
         ],
         comps=[
             ("ICO_COMP_PLUGIN", "AI Hub MCP Catalog"),

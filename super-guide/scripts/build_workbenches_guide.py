@@ -1139,6 +1139,37 @@ def build_sections() -> str:
         pt.fold_code("Rapid Workbench & Dashboard Triage Snapshot Script", CODE_TRIAGE_SNAPSHOT, "CLI"),
         pt.fold_note("Documentation and wiki references", sources_html, kind="info", hint="14 sources"),
     ])
+    rhoai36_wb_notes = """<ul>
+  <li><strong>New Minimal Multi-Arch Images (GA — <code>x86_64</code>, <code>aarch64</code>, <code>ppc64le</code>, <code>s390x</code>):</strong> <code>jupyter-universal-notebook</code> (<strong>Jupyter CPU universal</strong>: JupyterLab + Elyra + Kale TP) and <code>code-server-minimal-notebook</code> (<strong>Code Server CPU</strong>: Python 3.12 + VS Code).</li>
+  <li><strong>GitHub Copilot in <code>code-server</code> v4.122.1 (GA):</strong> Built-in BYO script supports both connected Marketplace installs and disconnected VSIX files using Device Code Flow (works reliably behind OAuth/RBAC proxy).</li>
+  <li><strong>ARM64 (<code>aarch64</code>) Support &amp; Admin Image Visibility (GA):</strong> Auto-selects ARM64 images on AWS Graviton / NVIDIA Grace Hopper; admins can hide pre-installed images via <code>opendatahub.io/notebook-image-hidden</code> (persists across upgrades).</li>
+  <li><strong>Connection Verification (GA) &amp; 3.6 Python Index:</strong> Verify S3/OCI/URI connections with no feature flag; use <code>opendatahub.io/connection-type-protocol</code> (replaces deprecated <code>connection-type-ref</code>); point pip to <code>https://packages.redhat.com/api/pypi/public-rhai/rhoai/3.6/&lt;variant&gt;/simple/</code>.</li>
+  <li><strong>3.6–3.8 Image Deprecation Timeline (Stage 1 Notice in 3.6):</strong> 5 legacy images deprecated in 3.6 (<code>odh-trustyai-notebook</code>, <code>jupyter-rocm-pytorch</code>, <code>jupyter-rocm-tensorflow</code>, <code>runtime-rocm-pytorch</code>, <code>runtime-rocm-tensorflow</code>) → hidden in 3.7 → sunset in 3.8. Migrate to <code>Jupyter CPU universal</code> or <code>Code Server CPU</code>.</li>
+  <li><strong>Workbenches 2.0 (Developer Preview) &amp; Ingress Sharding (TP):</strong> Opt-in Workbenches v2 tab via DSC v3 <code>workbenches.workbenchesV2.managementState: Managed</code> + <code>OdhDashboardConfig</code> <code>workbenchesV2: true</code> + StorageClass label <code>notebooks.kubeflow.org/can-use=true</code>; shard ingress via <code>GatewayConfig.spec.additionalIngresses[]</code>.</li>
+</ul>"""
+
+    rhoai36_wb_cmd = """# 1. Inspect new RHOAI 3.6 minimal multi-arch workbench ImageStreams
+oc get imagestream jupyter-universal-notebook code-server-minimal-notebook code-server-notebook -n redhat-ods-applications
+
+# 2. (Optional) Enable Workbenches 2.0 Developer Preview tab alongside existing 1.x workbenches
+oc patch datasciencecluster.v3 default-dsc --type=merge \\
+  -p '{"spec":{"components":{"workbenches":{"workbenchesV2":{"managementState":"Managed"}}}}}'
+oc patch odhdashboardconfig odh-dashboard-config -n redhat-ods-applications --type=merge \\
+  -p '{"spec":{"dashboardConfig":{"workbenchesV2":true}}}'
+oc label storageclass ocs-storagecluster-cephfs notebooks.kubeflow.org/can-use=true --overwrite
+
+# 3. Configure RHOAI 3.6 Red Hat AI Python index inside a minimal workbench
+pip config set global.extra-index-url https://packages.redhat.com/api/pypi/public-rhai/rhoai/3.6/cpu-ubi9/simple/"""
+
+    parts.append(step_header(
+        "rhoai36", "36", "RHOAI 3.6 Upgrades",
+        "Minimal Multi-Arch Images, GitHub Copilot &amp; Workbenches 2.0",
+        "__ICO_RH_AI__",
+        "RHOAI 3.6 adds Jupyter CPU universal &amp; Code Server CPU images, ARM64 support, GitHub Copilot in code-server, Connection Verification GA, and Workbenches 2.0 (DP).",
+        pt.fold_note("RHOAI 3.6 Workbench Enhancements &amp; 3.6–3.8 Deprecation Timeline", rhoai36_wb_notes, kind="info", hint="6 major 3.6 updates")
+        + pt.fold_code("Inspect 3.6 Minimal Images, Configure 3.6 PyPI Index &amp; Optional Workbenches 2.0", rhoai36_wb_cmd, "Bash / oc"),
+    ))
+
     parts.append(step_header(
         "troubleshoot", "07", "Step 07 · Triage & Audit",
         "Troubleshooting and references",
@@ -1160,18 +1191,18 @@ def main() -> None:
 </ul>
 """
     verified_html = pt.fold_note(
-        "Workbench requirements for OpenShift AI 3.5",
+        "Workbench requirements for OpenShift AI 3.6",
         verified_body,
         kind="ok",
-        hint="4 key 3.5 changes",
-        chip='<span class="chip v">RHOAI 3.5</span>',
+        hint="3.x architecture notes",
+        chip='<span class="chip v">RHOAI 3.6</span>',
     )
 
     badges_html = (
-        '<span class="chip v">RHOAI 3.5</span>'
-        '<span class="chip d">Gateway API + kube-rbac-proxy</span>'
-        '<span class="chip dark">JupyterLab &amp; code-server</span>'
-        '<span class="chip dark">HardwareProfiles GA</span>'
+        '<span class="chip v">RHOAI 3.6.0 · Multi-Arch GA</span>'
+        '<span class="chip v">GitHub Copilot · Connection Verify GA</span>'
+        '<span class="chip d">Minimal CPU Images</span>'
+        '<span class="chip tp">Workbenches 2.0 (DP)</span>'
         '<span class="chip dark">~65 min E2E</span>'
     )
 
@@ -1183,20 +1214,21 @@ def main() -> None:
         ("custom-img", "04", "Custom UBI9 Images"),
         ("certs", "05", "CA Bundle Trust"),
         ("poc-workflow", "06", "MaaS/MLflow/EvalHub"),
+        ("rhoai36", "36", "RHOAI 3.6 Updates"),
         ("troubleshoot", "07", "Triage & Audit"),
     ]
 
     out = pt.render_subguide(
         module_id="workbenches",
         page_title="Workbenches & Data Science IDEs",
-        eyebrow="Module 07 · Red Hat OpenShift AI 3.5 PoC Super Guide",
+        eyebrow="Module 07 · Red Hat OpenShift AI 3.6 PoC Super Guide",
         h1="Workbenches & Data Science IDEs",
-        subtitle='Launch a workbench, attach storage and connect it to your model.',
+        subtitle='Launch minimal multi-arch workbenches (JupyterLab / code-server + GitHub Copilot) and connect to MaaS/MLflow.',
         badges_html=badges_html,
         skus=[
-            ("ICO_RH_OPENSHIFT", "OpenShift 4.19+"),
-            ("ICO_RH_AI", "OpenShift AI 3.5"),
-            ("ICO_RH_RHEL", "UBI 9"),
+            ("ICO_RH_OPENSHIFT", "OpenShift 4.22"),
+            ("ICO_RH_AI", "OpenShift AI 3.6.0"),
+            ("ICO_RH_RHEL", "UBI 9 / RHEL 9.8"),
         ],
         comps=[
             ("ICO_COMP_OPERATOR", "Notebook Controller"),
