@@ -916,7 +916,7 @@ check_or_patch_sub() {
   <span class="hl-key">observability</span>:
     <span class="hl-key">enable</span>: <span class="hl-bool">true</span></code></pre></div>
 </details><details class="fold code-fold lang-bash">
-<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge bash">BASH / OC</span><span>Patch existing RHCL limits, wait for Kuadrant Ready &amp;amp; enable Console Plugin</span></span><span class="s-right"><span class="s-hint">24 lines · Bash / oc</span><button class="copy-btn" type="button">Copy</button></span></summary>
+<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge bash">BASH / OC</span><span>Patch existing RHCL limits, wait for Kuadrant Ready &amp;amp; enable Console Plugin</span></span><span class="s-right"><span class="s-hint">23 lines · Bash / oc</span><button class="copy-btn" type="button">Copy</button></span></summary>
 <div class="fold-body"><pre><code class="lang-bash" data-hl="1"><span class="hl-com"># 1. If RHCL already existed, ensure its 1 CPU / 1Gi RAM limit patch is present:</span>
 <span class="hl-cmd">oc</span> <span class="hl-sub">patch</span> subscription rhcl-operator <span class="hl-flg">-n</span> kuadrant-system <span class="hl-flg">--type=</span>merge <span class="hl-flg">-p</span> '{
   <span class="hl-str">"spec"</span>:{<span class="hl-str">"config"</span>:{<span class="hl-str">"resources"</span>:{<span class="hl-str">"requests"</span>:{<span class="hl-str">"cpu"</span>:<span class="hl-str">"250m"</span>,<span class="hl-str">"memory"</span>:<span class="hl-str">"256Mi"</span>},<span class="hl-str">"limits"</span>:{<span class="hl-str">"cpu"</span>:<span class="hl-str">"1"</span>,<span class="hl-str">"memory"</span>:<span class="hl-str">"1Gi"</span>}}}}
@@ -928,11 +928,10 @@ check_or_patch_sub() {
 <span class="hl-cmd">fi</span>
 <span class="hl-cmd">oc</span> <span class="hl-sub">wait</span> kuadrant/kuadrant <span class="hl-flg">-n</span> kuadrant-system <span class="hl-flg">--for=</span>condition=Ready=true <span class="hl-flg">--timeout=</span>300s
 
-<span class="hl-com"># 3. Enable Authorino inbound/outbound TLS (required by MaaS 3.5+ before maas-api starts)</span>
-<span class="hl-cmd">oc</span> <span class="hl-sub">annotate</span> service authorino-authorino-authorization <span class="hl-flg">-n</span> kuadrant-system   service.beta.openshift.io/serving-cert-secret-name=authorino-server-cert <span class="hl-flg">--overwrite</span>
+<span class="hl-com"># 3. Trust OpenShift Service CA in Authorino (keep listener.tls.enabled=false to match Kuadrant's plaintext gRPC EnvoyFilter!)</span>
 <span class="hl-cmd">oc</span> <span class="hl-sub">patch</span> authorino authorino <span class="hl-flg">-n</span> kuadrant-system <span class="hl-flg">--type=</span>merge <span class="hl-flg">-p</span> '{
   <span class="hl-str">"spec"</span>:{
-    <span class="hl-str">"listener"</span>:{<span class="hl-str">"tls"</span>:{<span class="hl-str">"enabled"</span>:true,<span class="hl-str">"certSecretRef"</span>:{<span class="hl-str">"name"</span>:<span class="hl-str">"authorino-server-cert"</span>}}},
+    <span class="hl-str">"listener"</span>:{<span class="hl-str">"tls"</span>:{<span class="hl-str">"enabled"</span>:false}},
     <span class="hl-str">"volumes"</span>:{<span class="hl-str">"items"</span>:[{<span class="hl-str">"name"</span>:<span class="hl-str">"openshift-service-ca"</span>,<span class="hl-str">"mountPath"</span>:<span class="hl-str">"/etc/ssl/certs/openshift-service-ca"</span>,<span class="hl-str">"configMaps"</span>:[<span class="hl-str">"openshift-service-ca.crt"</span>],<span class="hl-str">"items"</span>:[{<span class="hl-str">"key"</span>:<span class="hl-str">"service-ca.crt"</span>,<span class="hl-str">"path"</span>:<span class="hl-str">"service-ca-bundle.crt"</span>}]}]}
   }
 }'
@@ -1275,7 +1274,7 @@ check_or_patch_sub() {
       <span class="hl-key">workbenchesV2</span>:
         <span class="hl-key">managementState</span>: Removed</code></pre></div>
 </details><details class="fold code-fold lang-yaml">
-<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge yaml">YAML</span><span>YAML 4C: OdhDashboardConfig UI Features (RHOAI 3.6 defaults — edit booleans to override)</span></span><span class="s-right"><span class="s-hint">45 lines · YAML · Importable</span><button class="copy-btn" type="button">Copy</button></span></summary>
+<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge yaml">YAML</span><span>YAML 4C: OdhDashboardConfig UI Features (RHOAI 3.6 defaults — edit booleans to override)</span></span><span class="s-right"><span class="s-hint">44 lines · YAML · Importable</span><button class="copy-btn" type="button">Copy</button></span></summary>
 <div class="fold-body"><pre><code class="lang-yaml" data-hl="1"><span class="hl-com"># RHOAI 3.6 Dashboard UI Features (apply AFTER DataScienceCluster creates odh-dashboard-config)</span>
 <span class="hl-com"># Note: Connection verification (formerly connectionTest) is now GA and always enabled in 3.6.</span>
 <span class="hl-k8s">apiVersion</span>: opendatahub.io/v1alpha
@@ -1305,9 +1304,8 @@ check_or_patch_sub() {
     <span class="hl-key">genAiStudio</span>: <span class="hl-bool">true</span>
     <span class="hl-key">automl</span>: <span class="hl-bool">true</span>
     <span class="hl-key">trainingJobs</span>: <span class="hl-bool">true</span>
-    <span class="hl-key">externalModels</span>: <span class="hl-bool">true</span>
     <span class="hl-key">gpuaas</span>: <span class="hl-bool">true</span>
-    <span class="hl-key">maasAuthPolicies</span>: <span class="hl-bool">true</span>
+<span class="hl-com">    # Fresh RHOAI 3.6 CEL rejects legacy externalModels &amp; maasAuthPolicies keys; omit on new installs</span>
     <span class="hl-key">mcpRegistry</span>: <span class="hl-bool">true</span>
     <span class="hl-key">globalProjectPrompts</span>: <span class="hl-bool">true</span>
     <span class="hl-key">roleManagement</span>: <span class="hl-bool">true</span>

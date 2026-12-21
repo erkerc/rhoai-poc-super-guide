@@ -1585,42 +1585,267 @@ rm <span class="hl-flg">-f</span> /tmp/e2e_hdr</code></pre></div>
 <div class="sec-ico"><img alt="" class="rh-ico s24" src="data:image/png;base64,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"/></div>
 <div>
 <div class="sec-kicker">RHOAI 3.6 Upgrades</div>
-<h2>MCP Lifecycle GA, Feast MCP &amp;amp; NetworkPolicy Workaround</h2>
+<h2>OpenShift MCP, OpenShift AI MCP &amp;amp; Zero-Token Playground Setup</h2>
 </div>
 </div>
 </div>
-<p class="lede">MCP Lifecycle Operator graduates to GA in RHOAI 3.6 alongside Feast MCP, Dashboard guardrails gating, and automatic operand NetworkPolicies.</p>
+<p class="lede">Deploy OpenShift MCP + OpenShift AI MCP (mcp.x-k8s.io/v1beta1), federate on RHCL 1.5 MCP Gateway, and expose both in Gen AI Studio Playground without requiring any token.</p>
 <details class="fold info">
 <summary><span class="s-left"><span class="chev">▸</span><span>What's New &amp; Changed for MCP in RHOAI 3.6</span></span><span class="s-right"><span class="s-hint">4 key 3.6 updates</span></span></summary>
 <div class="fold-body">
 <ul>
-<li><strong>MCP Lifecycle Operator is GA (RHOAI 3.6):</strong> Full Red Hat production support for deploying/managing <code>MCPServer</code> workloads (auto-creates Deployment, Service, least-privilege NetworkPolicy, and verifies the MCP endpoint). Gateway integration (<code>spec.gateway</code>) and AI Hub MCP Catalog remain Technology Preview.</li>
-<li><strong>Feast MCP Server (GA):</strong> Connect MCP-compatible AI agents to Feature Store online features with OIDC + Kubernetes RBAC (enable in <code>FeatureStore</code> CR; discoverable in AI Hub MCP Catalog; included in disconnected catalogs).</li>
-<li><strong>Guardrails Migration in 3.6:</strong> <code>NemoGuardrails.spec.MCPGatewayConfig</code> is <strong>removed</strong> in RHOAI 3.6 — migrate MCP Gateway guardrail enforcement to RHCL 1.5 <code>MCPGateway</code> CRs.</li>
-<li><strong>Dashboard Security Gate (OpenShift MCP Server):</strong> The Dashboard disables <strong>Deploy</strong> for the Red Hat OpenShift MCP server until an MCP Gateway with guardrails is present.</li>
+<li><strong>MCP Lifecycle Operator is GA (RHOAI 3.6):</strong> Uses <code>mcp.x-k8s.io/v1beta1</code> with native <code>spec.gateway</code> (<code>provider: kuadrant</code>, <code>configRef</code>) and <code>spec.network.ingressFrom</code>. Auto-creates Deployment, Service, least-privilege NetworkPolicy, and runs MCP handshake verification (<code>Verified=True</code>).</li>
+<li><strong>OpenShift MCP + OpenShift AI MCP (Zero-Token Playground Mode):</strong> Deploy both signed Red Hat servers (<code>openshift-mcp-server-rhel9</code> and <code>odh-rhoai-mcp-rhel9</code>) in read-only ServiceAccount mode (<code>RHOAI_MCP_OIDC_ENABLED=false</code>) and register them in <code>ConfigMap/gen-ai-aa-mcp-servers</code> (<code>redhat-ods-applications</code>) so Gen AI Studio Playground users can invoke cluster &amp; RHOAI tools without entering a bearer token.</li>
+<li><strong>RHCL 1.5.2 MCP Gateway Listener Pattern:</strong> Use a single hostname-less HTTPS listener on <code>Gateway/mcp-gateway</code> paired with <code>MCPGatewayExtension.spec.publicHost</code>, a passthrough <code>Route</code>, and <code>section-name: https</code> + <code>route-hostname</code> in each server's gateway ConfigMap (prevents <code>no matching mcpgatewayextensions for attached listener</code>).</li>
+<li><strong>Feast MCP Server (GA) &amp; Guardrails Migration:</strong> Feast MCP is GA; <code>NemoGuardrails.spec.MCPGatewayConfig</code> is removed in 3.6 (use RHCL 1.5 <code>MCPGateway</code> CRs).</li>
 </ul>
 </div>
-</details><details class="fold code-fold lang-yaml">
-<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge yaml">YAML</span><span>RHOAI 3.6 MCPServer spec.network.ingressFrom (Fixes Cross-Namespace 504)</span></span><span class="s-right"><span class="s-hint">19 lines · YAML</span><button class="copy-btn" type="button">Copy</button></span></summary>
-<div class="fold-body"><pre><code class="lang-yaml" data-hl="1"><span class="hl-com"># RHOAI 3.6 Workaround for HTTP 504 when Gateway data-plane runs in a separate namespace</span>
-<span class="hl-com"># Explicit spec.network.ingressFrom replaces the default Lifecycle Operator NetworkPolicy peers</span>
-<span class="hl-k8s">apiVersion</span>: mcp.x-k8s.io/v1alpha1
-<span class="hl-k8s">kind</span>: MCPServer
-<span class="hl-k8s">metadata</span>:
-  <span class="hl-key">name</span>: poc-status
-  <span class="hl-key">namespace</span>: mcp-test
+</details><details class="fold code-fold lang-bash">
+<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge bash">BASH / OC</span><span>YAML &amp;amp; CLI · Deploy RHCL 1.5 Gateway + OpenShift MCP + OpenShift AI MCP (v1beta1)</span></span><span class="s-right"><span class="s-hint">198 lines · YAML / Bash</span><button class="copy-btn" type="button">Copy</button></span></summary>
+<div class="fold-body"><pre><code class="lang-bash" data-hl="1"><span class="hl-com"># 1. Create namespace &amp; RHCL 1.5 Federated MCP Gateway (hostname-less HTTPS listener + passthrough Route)</span>
+<span class="hl-var">CLUSTER_DOMAIN</span>=$(<span class="hl-cmd">oc</span> <span class="hl-sub">get</span> ingresses.config/cluster <span class="hl-flg">-o</span> jsonpath=<span class="hl-str">'{.spec.domain}'</span>)
+<span class="hl-cmd">oc</span> <span class="hl-sub">new-project</span> mcp-poc <span class="hl-dash">||</span> <span class="hl-cmd">oc</span> <span class="hl-sub">project</span> mcp-poc
+
+<span class="hl-cmd">cat</span> &lt;&lt;EOF <span class="hl-dash">|</span> <span class="hl-cmd">oc</span> <span class="hl-sub">apply</span> <span class="hl-flg">-f</span> -
+<span class="hl-k8s">apiVersion</span>: cert-manager.io/v1
+<span class="hl-k8s">kind</span>: Issuer
+<span class="hl-k8s">metadata</span>: { name: mcp-selfsigned-issuer, namespace: mcp-poc }
+<span class="hl-k8s">spec</span>: { selfSigned: {} }
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: cert-manager.io/v1
+<span class="hl-k8s">kind</span>: Certificate
+<span class="hl-k8s">metadata</span>: { name: mcp-gateway-tls, namespace: mcp-poc }
 <span class="hl-k8s">spec</span>:
+  <span class="hl-key">secretName</span>: mcp-gateway-tls
+  <span class="hl-key">dnsNames</span>: [<span class="hl-str">"mcp.${CLUSTER_DOMAIN}"</span>, <span class="hl-str">"openshift-mcp.${CLUSTER_DOMAIN}"</span>, <span class="hl-str">"rhoai-mcp.${CLUSTER_DOMAIN}"</span>]
+  <span class="hl-key">issuerRef</span>: { name: mcp-selfsigned-issuer, kind: Issuer }
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: gateway.networking.k8s.io/v1
+<span class="hl-k8s">kind</span>: Gateway
+<span class="hl-k8s">metadata</span>: { name: mcp-gateway, namespace: mcp-poc }
+<span class="hl-k8s">spec</span>:
+  <span class="hl-key">gatewayClassName</span>: openshift-default
+  <span class="hl-k8s">listeners</span>:
+    <span class="hl-dash">- </span><span class="hl-key">name</span>: https
+      <span class="hl-key">protocol</span>: HTTPS
+      <span class="hl-key">port</span>: <span class="hl-num">443</span>
+      <span class="hl-key">tls</span>: { mode: Terminate, certificateRefs: [{ name: mcp-gateway-tls }] }
+      <span class="hl-key">allowedRoutes</span>: { namespaces: { from: All } }
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: mcp.kuadrant.io/v1alpha1
+<span class="hl-k8s">kind</span>: MCPGatewayExtension
+<span class="hl-k8s">metadata</span>: { name: mcp-poc-gateway, namespace: mcp-poc }
+<span class="hl-k8s">spec</span>:
+  <span class="hl-key">publicHost</span>: <span class="hl-str">"mcp.${CLUSTER_DOMAIN}"</span>
+  <span class="hl-key">targetRef</span>: { group: gateway.networking.k8s.io, kind: Gateway, name: mcp-gateway, namespace: mcp-poc, sectionName: https }
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: route.openshift.io/v1
+<span class="hl-k8s">kind</span>: Route
+<span class="hl-k8s">metadata</span>: { name: mcp-gateway, namespace: mcp-poc }
+<span class="hl-k8s">spec</span>:
+  <span class="hl-key">host</span>: <span class="hl-str">"mcp.${CLUSTER_DOMAIN}"</span>
+  <span class="hl-key">to</span>: { kind: Service, name: mcp-gateway-openshift-default }
+  <span class="hl-key">port</span>: { targetPort: https }
+  <span class="hl-key">tls</span>: { termination: passthrough, insecureEdgeTerminationPolicy: Redirect }
+<span class="hl-sep">EOF</span>
+
+<span class="hl-com"># 2. Deploy OpenShift MCP Server (v1beta1, read-only, zero-token, prefix: ocp_)</span>
+<span class="hl-cmd">cat</span> &lt;&lt;EOF <span class="hl-dash">|</span> <span class="hl-cmd">oc</span> <span class="hl-sub">apply</span> <span class="hl-flg">-f</span> -
+<span class="hl-k8s">apiVersion</span>: v1
+<span class="hl-k8s">kind</span>: ServiceAccount
+<span class="hl-k8s">metadata</span>: { name: openshift-mcp-server, namespace: mcp-poc }
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: rbac.authorization.k8s.io/v1
+<span class="hl-k8s">kind</span>: ClusterRoleBinding
+<span class="hl-k8s">metadata</span>: { name: openshift-mcp-server-view }
+<span class="hl-key">roleRef</span>: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view }
+<span class="hl-key">subjects</span>: [{ kind: ServiceAccount, name: openshift-mcp-server, namespace: mcp-poc }]
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: v1
+<span class="hl-k8s">kind</span>: ConfigMap
+<span class="hl-k8s">metadata</span>: { name: openshift-mcp-server-config, namespace: mcp-poc }
+<span class="hl-k8s">data</span>:
+  <span class="hl-key">config.toml</span>: <span class="hl-dash">|</span>
+    log_level = 2
+    port = "8080"
+    read_only = true
+    toolsets = ["core", "config"]
+    cluster_auth_mode = "kubeconfig"
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: v1
+<span class="hl-k8s">kind</span>: ConfigMap
+<span class="hl-k8s">metadata</span>: { name: mcp-gateway-config, namespace: mcp-poc }
+<span class="hl-k8s">data</span>:
+  <span class="hl-key">extension-name</span>: mcp-poc-gateway
+  <span class="hl-key">extension-namespace</span>: mcp-poc
+  <span class="hl-key">prefix</span>: ocp_
+  <span class="hl-key">route-hostname</span>: <span class="hl-str">"openshift-mcp.${CLUSTER_DOMAIN}"</span>
+  <span class="hl-key">section-name</span>: https
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: mcp.x-k8s.io/v1beta1
+<span class="hl-k8s">kind</span>: MCPServer
+<span class="hl-k8s">metadata</span>: { name: openshift-mcp-server, namespace: mcp-poc }
+<span class="hl-k8s">spec</span>:
+  <span class="hl-key">source</span>:
+    <span class="hl-key">type</span>: ContainerImage
+    <span class="hl-key">containerImage</span>:
+      <span class="hl-key">ref</span>: registry.redhat.io/openshift-mcp/openshift-mcp-server-rhel9@sha256:a551fd58f7b2a7505a76ba2109ae5a8f031606605490c9c68d60f91f502f6fe5
+  <span class="hl-key">config</span>:
+    <span class="hl-key">port</span>: <span class="hl-num">8080</span>
+    <span class="hl-key">path</span>: /mcp
+    <span class="hl-key">arguments</span>: [<span class="hl-str">"--config"</span>, <span class="hl-str">"/etc/openshift-mcp/config.toml"</span>]
+    <span class="hl-key">storage</span>:
+      <span class="hl-dash">- </span><span class="hl-key">path</span>: /etc/openshift-mcp
+        <span class="hl-key">permissions</span>: ReadOnly
+        <span class="hl-key">source</span>: { type: ConfigMap, configMap: { name: openshift-mcp-server-config } }
+  <span class="hl-key">gateway</span>: { provider: kuadrant, configRef: mcp-gateway-config }
   <span class="hl-key">network</span>:
     <span class="hl-key">ingressFrom</span>:
-      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>:
-          <span class="hl-key">matchLabels</span>:
-            <span class="hl-key">kubernetes.io/metadata.name</span>: redhat-ods-applications  <span class="hl-com"># Lifecycle Operator</span>
-      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>:
-          <span class="hl-key">matchLabels</span>:
-            <span class="hl-key">kubernetes.io/metadata.name</span>: mcp-system               <span class="hl-com"># MCPGatewayExtension broker</span>
-      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>:
-          <span class="hl-key">matchLabels</span>:
-            <span class="hl-key">kubernetes.io/metadata.name</span>: gateway-system           <span class="hl-com"># Gateway data-plane pods</span></code></pre></div>
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: redhat-ods-applications } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: mcp-poc } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: openshift-ingress } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: llm } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { opendatahub.io/dashboard: <span class="hl-str">"true"</span> } }
+  <span class="hl-key">runtime</span>:
+    <span class="hl-key">replicas</span>: <span class="hl-num">1</span>
+    <span class="hl-key">security</span>: { serviceAccountName: openshift-mcp-server }
+    <span class="hl-key">health</span>: { readinessProbe: { tcpSocket: { port: <span class="hl-num">8080</span> } } }
+<span class="hl-sep">EOF</span>
+
+<span class="hl-com"># 3. Deploy Red Hat OpenShift AI MCP Server (v1beta1, read-only, zero-token, prefix: rhoai_)</span>
+<span class="hl-com"># Tip: For multi-user OIDC token passthrough instead of zero-token Playground, set RHOAI_MCP_OIDC_ENABLED="true".</span>
+<span class="hl-cmd">cat</span> &lt;&lt;EOF <span class="hl-dash">|</span> <span class="hl-cmd">oc</span> <span class="hl-sub">apply</span> <span class="hl-flg">-f</span> -
+<span class="hl-k8s">apiVersion</span>: v1
+<span class="hl-k8s">kind</span>: ServiceAccount
+<span class="hl-k8s">metadata</span>: { name: rhoai-mcp-server, namespace: mcp-poc }
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: rbac.authorization.k8s.io/v1
+<span class="hl-k8s">kind</span>: ClusterRole
+<span class="hl-k8s">metadata</span>: { name: rhoai-mcp-server-readonly }
+<span class="hl-k8s">rules</span>:
+  <span class="hl-dash">- </span><span class="hl-key">apiGroups</span>: [<span class="hl-str">""</span>]
+    <span class="hl-k8s">resources</span>: [<span class="hl-str">"namespaces"</span>,<span class="hl-str">"nodes"</span>,<span class="hl-str">"pods"</span>,<span class="hl-str">"pods/log"</span>,<span class="hl-str">"services"</span>,<span class="hl-str">"events"</span>,<span class="hl-str">"configmaps"</span>,<span class="hl-str">"persistentvolumeclaims"</span>,<span class="hl-str">"serviceaccounts"</span>]
+    <span class="hl-key">verbs</span>: [<span class="hl-str">"get"</span>,<span class="hl-str">"list"</span>,<span class="hl-str">"watch"</span>]
+  <span class="hl-dash">- </span><span class="hl-key">apiGroups</span>: [<span class="hl-str">"apps"</span>,<span class="hl-str">"project.openshift.io"</span>,<span class="hl-str">"route.openshift.io"</span>,<span class="hl-str">"serving.kserve.io"</span>,<span class="hl-str">"kubeflow.org"</span>,<span class="hl-str">"trainer.kubeflow.org"</span>,<span class="hl-str">"datasciencepipelinesapplications.opendatahub.io"</span>,<span class="hl-str">"modelregistry.opendatahub.io"</span>,<span class="hl-str">"infrastructure.opendatahub.io"</span>,<span class="hl-str">"opendatahub.io"</span>,<span class="hl-str">"datasciencecluster.opendatahub.io"</span>,<span class="hl-str">"trustyai.opendatahub.io"</span>,<span class="hl-str">"evalhub.trustyai.opendatahub.io"</span>,<span class="hl-str">"maas.opendatahub.io"</span>,<span class="hl-str">"mlflow.opendatahub.io"</span>,<span class="hl-str">"mcp.x-k8s.io"</span>]
+    <span class="hl-k8s">resources</span>: [<span class="hl-str">"*"</span>]
+    <span class="hl-key">verbs</span>: [<span class="hl-str">"get"</span>,<span class="hl-str">"list"</span>,<span class="hl-str">"watch"</span>]
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: rbac.authorization.k8s.io/v1
+<span class="hl-k8s">kind</span>: ClusterRoleBinding
+<span class="hl-k8s">metadata</span>: { name: rhoai-mcp-server-readonly }
+<span class="hl-key">roleRef</span>: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: rhoai-mcp-server-readonly }
+<span class="hl-key">subjects</span>: [{ kind: ServiceAccount, name: rhoai-mcp-server, namespace: mcp-poc }]
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: v1
+<span class="hl-k8s">kind</span>: ConfigMap
+<span class="hl-k8s">metadata</span>:
+  <span class="hl-key">name</span>: rhoai-mcp-service-ca
+  <span class="hl-key">namespace</span>: mcp-poc
+  <span class="hl-key">annotations</span>: { service.beta.openshift.io/inject-cabundle: <span class="hl-str">"true"</span> }
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: v1
+<span class="hl-k8s">kind</span>: ConfigMap
+<span class="hl-k8s">metadata</span>: { name: rhoai-mcp-gateway-config, namespace: mcp-poc }
+<span class="hl-k8s">data</span>:
+  <span class="hl-key">extension-name</span>: mcp-poc-gateway
+  <span class="hl-key">extension-namespace</span>: mcp-poc
+  <span class="hl-key">prefix</span>: rhoai_
+  <span class="hl-key">route-hostname</span>: <span class="hl-str">"rhoai-mcp.${CLUSTER_DOMAIN}"</span>
+  <span class="hl-key">section-name</span>: https
+<span class="hl-sep">---</span>
+<span class="hl-k8s">apiVersion</span>: mcp.x-k8s.io/v1beta1
+<span class="hl-k8s">kind</span>: MCPServer
+<span class="hl-k8s">metadata</span>: { name: rhoai-mcp-server, namespace: mcp-poc }
+<span class="hl-k8s">spec</span>:
+  <span class="hl-key">source</span>:
+    <span class="hl-key">type</span>: ContainerImage
+    <span class="hl-key">containerImage</span>:
+      <span class="hl-key">ref</span>: registry.redhat.io/rhoai/odh-rhoai-mcp-rhel9@sha256:9215108a29711d21afd0fc937e5e7a71eaa03e467436a689e562e3d23e5e30c5
+  <span class="hl-key">config</span>:
+    <span class="hl-key">port</span>: <span class="hl-num">8000</span>
+    <span class="hl-key">path</span>: /mcp
+    <span class="hl-key">arguments</span>: [<span class="hl-str">"--transport"</span>, <span class="hl-str">"streamable-http"</span>]
+    <span class="hl-k8s">env</span>:
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_TRANSPORT, value: streamable-http }
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_HOST, value: <span class="hl-num">0.0</span>.<span class="hl-num">0.0</span> }
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_PORT, value: <span class="hl-str">"8000"</span> }
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_AUTH_MODE, value: auto }
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_READ_ONLY_MODE, value: <span class="hl-str">"true"</span> }
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_ENABLE_DANGEROUS_OPERATIONS, value: <span class="hl-str">"false"</span> }
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_OIDC_ENABLED, value: <span class="hl-str">"false"</span> }
+      <span class="hl-dash">- </span>{ name: RHOAI_MCP_PLANNER_MODEL_CATALOG_URL, value: <span class="hl-str">"https://model-catalog.rhoai-model-registries.svc:8443"</span> }
+      <span class="hl-dash">- </span>{ name: MODEL_CATALOG_CA_BUNDLE, value: /etc/pki/service-ca/service-ca.crt }
+    <span class="hl-key">storage</span>:
+      <span class="hl-dash">- </span><span class="hl-key">path</span>: /etc/pki/service-ca
+        <span class="hl-key">permissions</span>: ReadOnly
+        <span class="hl-key">source</span>: { type: ConfigMap, configMap: { name: rhoai-mcp-service-ca } }
+      <span class="hl-dash">- </span><span class="hl-key">path</span>: /tmp
+        <span class="hl-key">permissions</span>: ReadWrite
+        <span class="hl-key">source</span>: { type: EmptyDir, emptyDir: {} }
+  <span class="hl-key">gateway</span>: { provider: kuadrant, configRef: rhoai-mcp-gateway-config }
+  <span class="hl-key">network</span>:
+    <span class="hl-key">ingressFrom</span>:
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: redhat-ods-applications } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: mcp-poc } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: openshift-ingress } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { kubernetes.io/metadata.name: llm } }
+      <span class="hl-dash">- </span><span class="hl-key">namespaceSelector</span>: { matchLabels: { opendatahub.io/dashboard: <span class="hl-str">"true"</span> } }
+  <span class="hl-key">runtime</span>:
+    <span class="hl-key">replicas</span>: <span class="hl-num">1</span>
+    <span class="hl-key">security</span>: { serviceAccountName: rhoai-mcp-server }
+    <span class="hl-key">health</span>:
+      <span class="hl-key">livenessProbe</span>: { httpGet: { path: /health, port: <span class="hl-num">8000</span> } }
+      <span class="hl-key">readinessProbe</span>: { httpGet: { path: /health, port: <span class="hl-num">8000</span> } }
+<span class="hl-sep">EOF</span>
+
+<span class="hl-com"># 4. Verify BOTH servers report Accepted=True, Available=True, Verified=True, GatewayRegistered=True</span>
+<span class="hl-cmd">oc</span> <span class="hl-sub">get</span> mcpserver <span class="hl-flg">-n</span> mcp-poc</code></pre></div>
+</details><details class="fold code-fold lang-bash">
+<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge bash">BASH / OC</span><span>YAML &amp;amp; CLI · Zero-Token Gen AI Studio Playground Registration (gen-ai-aa-mcp-servers)</span></span><span class="s-right"><span class="s-hint">44 lines · YAML / Bash</span><button class="copy-btn" type="button">Copy</button></span></summary>
+<div class="fold-body"><pre><code class="lang-bash" data-hl="1"><span class="hl-com"># Register all 3 zero-token MCP endpoints in Gen AI Studio Playground (redhat-ods-applications)</span>
+<span class="hl-var">CLUSTER_DOMAIN</span>=$(<span class="hl-cmd">oc</span> <span class="hl-sub">get</span> ingresses.config/cluster <span class="hl-flg">-o</span> jsonpath=<span class="hl-str">'{.spec.domain}'</span>)
+
+<span class="hl-cmd">cat</span> &lt;&lt;EOF <span class="hl-dash">|</span> <span class="hl-cmd">oc</span> <span class="hl-sub">apply</span> <span class="hl-flg">-f</span> -
+<span class="hl-k8s">apiVersion</span>: v1
+<span class="hl-k8s">kind</span>: ConfigMap
+<span class="hl-k8s">metadata</span>:
+  <span class="hl-key">name</span>: gen-ai-aa-mcp-servers
+  <span class="hl-key">namespace</span>: redhat-ods-applications
+<span class="hl-k8s">data</span>:
+  <span class="hl-key">OpenShift-MCP-Server</span>: <span class="hl-dash">|</span>
+    {
+      "url": "http://openshift-mcp-server.mcp-poc.svc.cluster.local:8080/mcp",
+      "description": "Red Hat OpenShift MCP Server (read-only, no token required). Inspect cluster pods, namespaces, projects, deployments, events, pod logs, and node metrics."
+    }
+  <span class="hl-key">OpenShift-AI-MCP-Server</span>: <span class="hl-dash">|</span>
+    {
+      "url": "http://rhoai-mcp-server.mcp-poc.svc.cluster.local:8000/mcp",
+      "description": "Red Hat OpenShift AI MCP Server (read-only, no token required). Inspect Data Science Projects, KServe/LLMInferenceServices, Workbenches, Pipelines, Model Catalog, and llm-d Planner recommendations."
+    }
+  <span class="hl-key">Federated-MCP-Gateway</span>: <span class="hl-dash">|</span>
+    {
+      "url": "https://mcp.${CLUSTER_DOMAIN}/mcp",
+      "description": "RHCL 1.5 Federated MCP Gateway (no token required). Aggregates OpenShift (ocp_*) and OpenShift AI (rhoai_*) tools behind a single governed MCP endpoint."
+    }
+<span class="hl-sep">EOF</span>
+
+<span class="hl-com"># Playground UI Usage (Zero Token):</span>
+<span class="hl-com"># 1. Open RHOAI Dashboard -&gt; Gen AI studio -&gt; AI asset endpoints -&gt; MCP servers (confirm Connected, no lock icon).</span>
+<span class="hl-com"># 2. Select OpenShift-MCP-Server and/or OpenShift-AI-MCP-Server -&gt; click "Try in Playground".</span>
+<span class="hl-com"># 3. Try prompts:</span>
+<span class="hl-com">#    - "List all pods running in the llm namespace and summarize their status."</span>
+<span class="hl-com">#    - "List my OpenShift AI Data Science Projects and deployed LLMInferenceServices."</span>
+<span class="hl-com">#    - "Recommend a GPU deployment configuration from the Model Catalog using llm-d Planner."</span>
+
+<span class="hl-com"># Optional CLI verification against the federated gateway (no Authorization header needed):</span>
+<span class="hl-var">SID</span>=$(<span class="hl-cmd">curl</span> <span class="hl-flg">-skD</span> - <span class="hl-flg">-o</span> /dev/null <span class="hl-flg">-X</span> POST <span class="hl-str">"https://mcp.</span><span class="hl-var">${CLUSTER_DOMAIN}</span><span class="hl-str">/mcp"</span> \
+  <span class="hl-flg">-H</span> <span class="hl-str">"Content-Type: application/json"</span> <span class="hl-flg">-H</span> <span class="hl-str">"Accept: application/json, text/event-stream"</span> \
+  <span class="hl-flg">-d</span> <span class="hl-str">'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"poc","version":"1.0"}}}'</span> \
+  <span class="hl-dash">|</span> <span class="hl-cmd">awk</span> <span class="hl-flg">-F</span><span class="hl-str">': '</span> <span class="hl-str">'tolower($1)=="mcp-session-id"{gsub(/\r/,"",$2); print $2}'</span>)
+<span class="hl-cmd">curl</span> <span class="hl-flg">-sk</span> <span class="hl-flg">-X</span> POST <span class="hl-str">"https://mcp.</span><span class="hl-var">${CLUSTER_DOMAIN}</span><span class="hl-str">/mcp"</span> \
+  <span class="hl-flg">-H</span> <span class="hl-str">"Content-Type: application/json"</span> <span class="hl-flg">-H</span> <span class="hl-str">"Accept: application/json, text/event-stream"</span> \
+  <span class="hl-flg">-H</span> <span class="hl-str">"Mcp-Session-Id: </span><span class="hl-var">${SID}</span><span class="hl-str">"</span> \
+  <span class="hl-flg">-d</span> <span class="hl-str">'{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'</span></code></pre></div>
 </details>
 </section>
 <section id="sources">

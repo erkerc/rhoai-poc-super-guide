@@ -1,0 +1,176 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rhoai-mcp-server
+  namespace: mcp-poc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: rhoai-mcp-server-readonly
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces", "nodes", "pods", "pods/log", "services", "events", "configmaps", "persistentvolumeclaims", "serviceaccounts", "resourcequotas", "limitranges"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["project.openshift.io"]
+    resources: ["projects"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["serving.kserve.io"]
+    resources: ["inferenceservices", "llminferenceservices", "servingruntimes", "clusterservingruntimes", "trainedmodels", "inferencegraphs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["kubeflow.org"]
+    resources: ["notebooks", "pytorchjobs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["trainer.kubeflow.org"]
+    resources: ["trainjobs", "clustertrainingruntimes", "trainingruntimes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["datasciencepipelinesapplications.opendatahub.io"]
+    resources: ["datasciencepipelinesapplications"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["modelregistry.opendatahub.io"]
+    resources: ["modelregistries"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["infrastructure.opendatahub.io"]
+    resources: ["hardwareprofiles"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["dashboard.opendatahub.io"]
+    resources: ["acceleratorprofiles", "odhapplications", "odhdocuments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["opendatahub.io"]
+    resources: ["odhdashboardconfigs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["datasciencecluster.opendatahub.io", "dscinitialization.opendatahub.io"]
+    resources: ["datascienceclusters", "dscinitializations"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["trustyai.opendatahub.io", "evalhub.trustyai.opendatahub.io"]
+    resources: ["nemoguardrails", "guardrailsorchestrators", "trustyaiservices", "lmevaljobs", "evalhubs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["maas.opendatahub.io", "mlflow.opendatahub.io", "mcp.x-k8s.io", "gateway.networking.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes", "pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: rhoai-mcp-server-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rhoai-mcp-server-readonly
+subjects:
+  - kind: ServiceAccount
+    name: rhoai-mcp-server
+    namespace: mcp-poc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rhoai-mcp-service-ca
+  namespace: mcp-poc
+  annotations:
+    service.beta.openshift.io/inject-cabundle: "true"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rhoai-mcp-gateway-config
+  namespace: mcp-poc
+data:
+  extension-name: mcp-poc-gateway
+  extension-namespace: mcp-poc
+  prefix: rhoai_
+  route-hostname: rhoai-mcp.REPLACE_CLUSTER_DOMAIN
+  section-name: https
+---
+apiVersion: mcp.x-k8s.io/v1beta1
+kind: MCPServer
+metadata:
+  name: rhoai-mcp-server
+  namespace: mcp-poc
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: registry.redhat.io/rhoai/odh-rhoai-mcp-rhel9@sha256:9215108a29711d21afd0fc937e5e7a71eaa03e467436a689e562e3d23e5e30c5
+  config:
+    port: 8000
+    path: /mcp
+    arguments:
+      - --transport
+      - streamable-http
+    env:
+      - name: RHOAI_MCP_TRANSPORT
+        value: streamable-http
+      - name: RHOAI_MCP_HOST
+        value: 0.0.0.0
+      - name: RHOAI_MCP_PORT
+        value: "8000"
+      - name: RHOAI_MCP_AUTH_MODE
+        value: auto
+      - name: RHOAI_MCP_LOG_LEVEL
+        value: INFO
+      - name: RHOAI_MCP_READ_ONLY_MODE
+        value: "true"
+      - name: RHOAI_MCP_ENABLE_DANGEROUS_OPERATIONS
+        value: "false"
+      # Zero-token mode for interactive Gen AI Playground demos (set "true" + token-review for multi-user OIDC)
+      - name: RHOAI_MCP_OIDC_ENABLED
+        value: "false"
+      - name: RHOAI_MCP_PLANNER_MODEL_CATALOG_URL
+        value: https://model-catalog.rhoai-model-registries.svc:8443
+      - name: MODEL_CATALOG_CA_BUNDLE
+        value: /etc/pki/service-ca/service-ca.crt
+    storage:
+      - path: /etc/pki/service-ca
+        permissions: ReadOnly
+        source:
+          type: ConfigMap
+          configMap:
+            name: rhoai-mcp-service-ca
+      - path: /tmp
+        permissions: ReadWrite
+        source:
+          type: EmptyDir
+          emptyDir: {}
+  gateway:
+    provider: kuadrant
+    configRef: rhoai-mcp-gateway-config
+  network:
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: redhat-ods-applications
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: mcp-poc
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: openshift-ingress
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: llm
+      - namespaceSelector:
+          matchLabels:
+            opendatahub.io/dashboard: "true"
+  runtime:
+    replicas: 1
+    security:
+      serviceAccountName: rhoai-mcp-server
+    health:
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: 8000
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 8000

@@ -1,0 +1,74 @@
+# RHCL 1.5 Federated MCP Gateway (RHOAI 3.6 Verified Pattern)
+# Uses a single hostname-less HTTPS listener + MCPGatewayExtension.spec.publicHost + passthrough Route
+# so MCPServer v1beta1 gateway bindings register cleanly without 'no matching mcpgatewayextensions'.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: mcp-selfsigned-issuer
+  namespace: mcp-poc
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: mcp-gateway-tls
+  namespace: mcp-poc
+spec:
+  secretName: mcp-gateway-tls
+  dnsNames:
+    - mcp.REPLACE_CLUSTER_DOMAIN
+    - openshift-mcp.REPLACE_CLUSTER_DOMAIN
+    - rhoai-mcp.REPLACE_CLUSTER_DOMAIN
+  issuerRef:
+    name: mcp-selfsigned-issuer
+    kind: Issuer
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mcp-gateway
+  namespace: mcp-poc
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: mcp-gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+apiVersion: mcp.kuadrant.io/v1alpha1
+kind: MCPGatewayExtension
+metadata:
+  name: mcp-poc-gateway
+  namespace: mcp-poc
+spec:
+  publicHost: mcp.REPLACE_CLUSTER_DOMAIN
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    namespace: mcp-poc
+    sectionName: https
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mcp-gateway
+  namespace: mcp-poc
+spec:
+  host: mcp.REPLACE_CLUSTER_DOMAIN
+  to:
+    kind: Service
+    name: mcp-gateway-openshift-default
+  port:
+    targetPort: https
+  tls:
+    termination: passthrough
+    insecureEdgeTerminationPolicy: Redirect

@@ -281,9 +281,8 @@ EOF
 # 2. Render & apply Submodule 01 (PostgreSQL + maas-db-config + Gateway + UWM + OPT-125M)
 kustomize build submodules/01-maas | sed "s/REPLACE_CLUSTER_DOMAIN/${CLUSTER_DOMAIN}/g" | oc apply -f -
 
-# 3. Enable Authorino TLS & MaaS telemetry (required for MaaS Governance UI & Usage dashboard)
-oc annotate service authorino-authorino-authorization -n kuadrant-system service.beta.openshift.io/serving-cert-secret-name=authorino-server-cert --overwrite
-oc patch authorino authorino -n kuadrant-system --type=merge -p '{"spec":{"listener":{"tls":{"enabled":true,"certSecretRef":{"name":"authorino-server-cert"}}},"volumes":{"items":[{"name":"openshift-service-ca","mountPath":"/etc/ssl/certs/openshift-service-ca","configMaps":["openshift-service-ca.crt"],"items":[{"key":"service-ca.crt","path":"service-ca-bundle.crt"}]}]}}}'
+# 3. Trust OpenShift Service CA in Authorino (keep listener.tls.enabled=false to match Kuadrant plaintext gRPC!) & enable MaaS telemetry
+oc patch authorino authorino -n kuadrant-system --type=merge -p '{"spec":{"listener":{"tls":{"enabled":false}},"volumes":{"items":[{"name":"openshift-service-ca","mountPath":"/etc/ssl/certs/openshift-service-ca","configMaps":["openshift-service-ca.crt"],"items":[{"key":"service-ca.crt","path":"service-ca-bundle.crt"}]}]}}}'
 oc -n kuadrant-system set env deployment/authorino SSL_CERT_DIR=/etc/pki/tls/certs:/etc/ssl/certs/openshift-service-ca
 oc patch maastenantconfig default-tenant -n models-as-a-service --type=merge -p '{"spec":{"telemetry":{"enabled":true,"metrics":{"captureUser":true}}}}'
 
@@ -306,21 +305,25 @@ oc get pods -n llm
 oc get maasmodelref qwen3-8-27b-nvfp4 -n llm -o jsonpath='phase={.status.phase} alias={.status.resolvedModelAlias}\\n'"""
 
 CMD_SUB_03_MCP = """cd gitops
+CLUSTER_DOMAIN=$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')
 
-# Deploys mcp-poc namespace, ServiceAccount, ConfigMap (config.toml) and signed Red Hat
-# registry.redhat.io/openshift-mcp/openshift-mcp-server-rhel9 MCPServer CR
-oc apply -k submodules/03-mcp
+# Deploys RHCL 1.5 MCP Gateway, OpenShift MCP (ocp_*), OpenShift AI MCP (rhoai_*),
+# and Zero-Token Gen AI Playground ConfigMap (gen-ai-aa-mcp-servers)
+kustomize build submodules/03-mcp | sed "s/REPLACE_CLUSTER_DOMAIN/${CLUSTER_DOMAIN}/g" | oc apply -f -
 
-# Verify MCPServer Ready & protocol handshake
-oc get mcpserver poc-time-server -n mcp-poc -o jsonpath='Ready={.status.conditions[?(@.type=="Ready")].status} proto={.status.serverInfo.protocolVersion} tools={.status.serverInfo.capabilities.tools}\\n'"""
+# Verify both MCPServers (v1beta1) Accepted, Available, Verified & GatewayRegistered
+oc get mcpserver -n mcp-poc
+oc get configmap gen-ai-aa-mcp-servers -n redhat-ods-applications"""
 
 CMD_SUB_04_AGENTS = """cd gitops
 
-# Deploys agents-poc namespace, nemo-poc-config (config.yaml + rails.co), and NemoGuardrails CR
+# Deploys NemoGuardrails with Microsoft Presidio (custom API_KEY/JWT/EMPLOYEE_ID + PII),
+# Wolf Defender Prompt Injection, Granite Guardian HAP, SQLi/XSS, and Destructive-Ops/Compliance policies
 oc apply -k submodules/04-agents
 
-# Verify NeMo Guardrails pod Running
-oc rollout status deploy/nemo-poc -n agents-poc --timeout=180s"""
+# Verify NeMo Guardrails Ready & platform default guardrail catalog entry
+oc wait --for=jsonpath='{.status.phase}'=Ready nemoguardrails/nemo-poc-guardrails -n agents-poc --timeout=180s
+oc get configmap -l nemo-guardrails-config=true -n redhat-ods-applications"""
 
 CMD_SUB_05_MLFLOW = """cd gitops
 

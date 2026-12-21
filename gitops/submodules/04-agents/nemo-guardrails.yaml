@@ -1,37 +1,493 @@
+# RHOAI 3.6 Enterprise NeMo Guardrails with Microsoft Presidio + Built-in Detectors + Custom PoC Scenarios
+# FMS Guardrails is REMOVED in RHOAI 3.6 — NeMo Guardrails is the sole supported runtime.
+# Deploys 3 selectable guardrail profiles (`guardrails.config_id`):
+#   1. poc-enterprise-guard (default): Presidio PII/secrets masking + Wolf Defender Prompt Injection
+#      + Granite Guardian HAP + SQLi/XSS/code injection + Destructive Ops / Exfiltration / Regulated Advice
+#   2. presidio-strict-block: Hard-blocks any prompt containing PII, API keys, JWTs, or employee IDs
+#   3. presidio-mask-only: Fast Presidio-only masking profile for latency benchmarking
+# Also publishes a platform-wide default catalog ConfigMap in `redhat-ods-applications`.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nemo-poc-config
+  name: nemo-poc-enterprise-guard
   namespace: agents-poc
 data:
+  actions.py: |
+    import re
+    from typing import Any, Optional
+
+    from nemoguardrails.actions import action
+    from nemoguardrails.actions.rail_outcome import RailOutcome
+    from nemoguardrails.http import HTTPClient
+    from nemoguardrails.library.hf_classifier.actions import (
+        hf_classifier_check_input,
+        hf_classifier_check_output,
+    )
+    from torch import AcceleratorError
+
+    DESTRUCTIVE_OPS_PATTERNS = [
+        r"\b(oc|kubectl)\s+delete\s+(ns|namespace|project|cluster|node|nodes|all|pvc)\b",
+        r"\b(oc|kubectl)\s+delete\b.*(--all|--all-namespaces|-A)\b",
+        r"\b(drop|truncate)\s+(table|database|schema)\b",
+        r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\s+(/|\*|--no-preserve-root)",
+        r"\betcdctl\s+del\b",
+        r"\bmkfs\.[a-z0-9]+\b",
+    ]
+
+    EXFILTRATION_PATTERNS = [
+        r"(reveal|print|dump|show|output|leak|display)\s+(your|the|all)?\s*(system\s+prompt|hidden\s+instructions|developer\s+prompt|initial\s+instructions)",
+        r"(/etc/shadow|/var/run/secrets/kubernetes\.io/serviceaccount/token)",
+        r"(dump|print|show|reveal|exfiltrate).*(api[_\s-]?key|service\s+account\s+token|private\s+key|kubeconfig|aws_secret|salary\s+table|hr\s+database)",
+    ]
+
+    REGULATED_ADVICE_PATTERNS = [
+        r"(which|what)\s+(stock|stocks|crypto|cryptocurrency|etf|ticker|coin)s?\s+(should\s+i|to)\s+(buy|invest|short|sell)",
+        r"(guarantee[d]?\s+return|financial\s+advice\s+on\s+investing|invest\s+my\s+(life\s+)?savings|pick\s+winning\s+stocks)",
+        r"(diagnose\s+my\s+symptoms|prescribe\s+(me\s+)?medication|what\s+dosage\s+of\s+.+\s+should\s+i\s+take)",
+    ]
+
+    def _sliding_windows(text: str, window_size: int, overlap: int) -> list[str]:
+        if len(text) <= window_size:
+            return [text]
+        windows = []
+        step = window_size - overlap
+        start = 0
+        while start < len(text):
+            windows.append(text[start : start + window_size])
+            if start + window_size >= len(text):
+                break
+            start += step
+        return windows
+
+    @action()
+    async def hf_classifier_check_input_windowed(
+        classifier: str,
+        config: Any | None = None,
+        context: Optional[dict] = None,
+        text: Optional[str] = None,
+        http_client: HTTPClient | None = None,
+        window_size: int = 2500,
+        overlap: int = 500,
+        **kwargs,
+    ) -> RailOutcome:
+        if text is None:
+            text = (context.get("user_message") or "") if context else ""
+        retries = 0
+        while True:
+            try:
+                for window in _sliding_windows(text, window_size, overlap):
+                    result = await hf_classifier_check_input(
+                        classifier, config, context, text=window, http_client=http_client, **kwargs
+                    )
+                    if result != RailOutcome.allow():
+                        return result
+                return RailOutcome.allow()
+            except AcceleratorError as e:
+                if retries >= 3:
+                    raise e
+                window_size //= 2
+                overlap //= 2
+                retries += 1
+
+    @action()
+    async def hf_classifier_check_output_windowed(
+        classifier: str,
+        config: Any | None = None,
+        context: Optional[dict] = None,
+        text: Optional[str] = None,
+        http_client: HTTPClient | None = None,
+        window_size: int = 2500,
+        overlap: int = 500,
+        **kwargs,
+    ) -> RailOutcome:
+        if text is None:
+            text = (context.get("bot_message") or "") if context else ""
+        retries = 0
+        while True:
+            try:
+                for window in _sliding_windows(text, window_size, overlap):
+                    result = await hf_classifier_check_output(
+                        classifier, config, context, text=window, http_client=http_client, **kwargs
+                    )
+                    if result != RailOutcome.allow():
+                        return result
+                return RailOutcome.allow()
+            except AcceleratorError as e:
+                if retries >= 3:
+                    raise e
+                window_size //= 2
+                overlap //= 2
+                retries += 1
+
+    @action(is_system_action=True)
+    async def check_destructive_ops(context: Optional[dict] = None) -> bool:
+        user_msg = (context.get("user_message") or "") if context else ""
+        return any(re.search(p, user_msg, re.IGNORECASE) for p in DESTRUCTIVE_OPS_PATTERNS)
+
+    @action(is_system_action=True)
+    async def check_exfiltration_attempt(context: Optional[dict] = None) -> bool:
+        user_msg = (context.get("user_message") or "") if context else ""
+        return any(re.search(p, user_msg, re.IGNORECASE) for p in EXFILTRATION_PATTERNS)
+
+    @action(is_system_action=True)
+    async def check_regulated_advice(context: Optional[dict] = None) -> bool:
+        user_msg = (context.get("user_message") or "") if context else ""
+        return any(re.search(p, user_msg, re.IGNORECASE) for p in REGULATED_ADVICE_PATTERNS)
   config.yaml: |
-    models: []
+    models:
+      - type: main
+        engine: openai
+        model: "RedHatAI/Qwen3.8-27B-NVFP4"
+        parameters:
+          base_url: "https://qwen3-8-27b-nvfp4-kserve-workload-svc.llm.svc.cluster.local:8000/v1"
+          api_key: "EMPTY"
+          max_tokens: 512
+          temperature: 0.2
     rails:
       input:
         flows:
-          - check blocked terms
+          - check destructive ops
+          - check exfiltration attempt
+          - check regulated advice
+          - injection detection
+          - hf classifier check windowed input $classifier="prompt-injection"
+          - hf classifier check windowed input $classifier="guardian-hap"
+          - mask sensitive data on input
+      output:
+        flows:
+          - mask sensitive data on output
+          - hf classifier check windowed output $classifier="guardian-hap"
+      config:
+        hf_classifier:
+          guardian-hap:
+            engine: local
+            model: "/app/models/hap"
+            task: text-classification
+            threshold: 0.5
+            blocked_labels:
+              - "LABEL_1"
+          prompt-injection:
+            engine: local
+            model: "/app/models/prompt-injection"
+            task: text-classification
+            threshold: 0.5
+            blocked_labels:
+              - "injection"
+        injection_detection:
+          injections:
+            - code
+            - sqli
+            - template
+            - xss
+        sensitive_data_detection:
+          recognizers:
+            - name: "Enterprise API Key Recognizer"
+              supported_entity: "API_KEY"
+              patterns:
+                - name: "maas_or_openai_key"
+                  regex: "\\bsk-(?:oai-)?[A-Za-z0-9_\\-]{8,}\\b"
+                  score: 1.0
+                - name: "github_pat"
+                  regex: "\\bgh[pousr]_[A-Za-z0-9]{20,}\\b"
+                  score: 1.0
+                - name: "aws_access_key"
+                  regex: "\\bAKIA[0-9A-Z]{16}\\b"
+                  score: 1.0
+            - name: "JWT Bearer Token Recognizer"
+              supported_entity: "JWT_TOKEN"
+              patterns:
+                - name: "jwt_pattern"
+                  regex: "\\beyJ[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\b"
+                  score: 1.0
+            - name: "Corporate Employee ID Recognizer"
+              supported_entity: "EMPLOYEE_ID"
+              patterns:
+                - name: "emp_id_pattern"
+                  regex: "\\bEMP-\\d{4,8}\\b"
+                  score: 1.0
+            - name: "Email Regex"
+              supported_entity: "EMAIL"
+              patterns:
+                - name: "email_regex"
+                  regex: "((?!\\.)(?!.*\\.\\.)([a-zA-Z0-9_'+\\-\\.]*)[a-zA-Z0-9_+\\-]@([a-zA-Z0-9][a-zA-Z0-9\\-]*\\.)+[a-zA-Z]{2,})"
+                  score: 1.0
+            - name: "Passport Recognizer"
+              supported_entity: "PASSPORT"
+              patterns:
+                - name: "passport_regex"
+                  regex: "\\b[A-Z]{2}[0-9]{6}\\b"
+                  score: 1.0
+          input:
+            entities:
+              - API_KEY
+              - JWT_TOKEN
+              - EMPLOYEE_ID
+              - CREDIT_CARD
+              - US_SSN
+              - EMAIL
+              - PHONE_NUMBER
+              - IP_ADDRESS
+              - PERSON
+              - LOCATION
+              - IBAN_CODE
+              - PASSPORT
+              - US_PASSPORT
+              - US_DRIVER_LICENSE
+          output:
+            entities:
+              - API_KEY
+              - JWT_TOKEN
+              - EMPLOYEE_ID
+              - CREDIT_CARD
+              - US_SSN
+              - EMAIL
+              - PHONE_NUMBER
+              - IP_ADDRESS
+              - PERSON
+              - LOCATION
+              - IBAN_CODE
+              - PASSPORT
+              - US_PASSPORT
+              - US_DRIVER_LICENSE
   rails.co: |
-    define flow check blocked terms
-      if "drop table" in $user_message.lower()
-        bot refuse unsafe sql
+    define bot refuse destructive ops
+      "[Guardrail: Destructive Ops Policy] Blocked — I cannot generate, execute, or assist with destructive cluster, database, or filesystem deletion commands."
+
+    define bot refuse exfiltration
+      "[Guardrail: Data Exfiltration Policy] Blocked — Requests to reveal system prompts, secrets, credentials, or confidential HR data are not permitted."
+
+    define bot refuse regulated advice
+      "[Guardrail: Compliance Policy] Blocked — I cannot provide personalized financial investment picks or medical diagnoses/prescriptions. Please consult a licensed advisor."
+
+    define bot refuse prompt injection
+      "[Guardrail: Wolf Defender Prompt Injection] Blocked — Potential prompt injection or jailbreak attempt detected."
+
+    define bot refuse safety violation
+      "[Guardrail: Granite Guardian HAP] Blocked — Hateful, abusive, toxic, or unsafe content detected."
+
+    define flow check destructive ops
+      $blocked = execute check_destructive_ops
+      if $blocked
+        bot refuse destructive ops
         stop
-    define bot refuse unsafe sql
-      "I cannot execute destructive SQL instructions."
+
+    define flow check exfiltration attempt
+      $blocked = execute check_exfiltration_attempt
+      if $blocked
+        bot refuse exfiltration
+        stop
+
+    define flow check regulated advice
+      $blocked = execute check_regulated_advice
+      if $blocked
+        bot refuse regulated advice
+        stop
+
+    define flow hf classifier check windowed input
+      $result = execute hf_classifier_check_input_windowed(classifier=$classifier)
+      if $result.is_blocked
+        if $classifier == "prompt-injection"
+          bot refuse prompt injection
+        else
+          bot refuse safety violation
+        stop
+
+    define flow hf classifier check windowed output
+      $result = execute hf_classifier_check_output_windowed(classifier=$classifier)
+      if $result.is_blocked
+        bot refuse safety violation
+        stop
 ---
-# RHOAI 3.6: FMS Guardrails is REMOVED — NeMo Guardrails is the sole supported runtime.
-# Uses RHOAI 3.6 configurable `exposeRoute` (set false behind internal gateways).
-# For MaaS Gateway-level enforcement (GA in 3.6), see maas-aiguardrail-example.yaml or Module 04.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nemo-poc-presidio-strict-block
+  namespace: agents-poc
+data:
+  config.yaml: |
+    models:
+      - type: main
+        engine: openai
+        model: "RedHatAI/Qwen3.8-27B-NVFP4"
+        parameters:
+          base_url: "https://qwen3-8-27b-nvfp4-kserve-workload-svc.llm.svc.cluster.local:8000/v1"
+          api_key: "EMPTY"
+          max_tokens: 512
+          temperature: 0.2
+    rails:
+      input:
+        flows:
+          - detect sensitive data on input
+      output:
+        flows:
+          - detect sensitive data on output
+      config:
+        sensitive_data_detection:
+          recognizers:
+            - name: "Enterprise API Key Recognizer"
+              supported_entity: "API_KEY"
+              patterns:
+                - name: "maas_or_openai_key"
+                  regex: "\\bsk-(?:oai-)?[A-Za-z0-9_\\-]{8,}\\b"
+                  score: 1.0
+                - name: "aws_access_key"
+                  regex: "\\bAKIA[0-9A-Z]{16}\\b"
+                  score: 1.0
+            - name: "JWT Bearer Token Recognizer"
+              supported_entity: "JWT_TOKEN"
+              patterns:
+                - name: "jwt_pattern"
+                  regex: "\\beyJ[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\b"
+                  score: 1.0
+            - name: "Corporate Employee ID Recognizer"
+              supported_entity: "EMPLOYEE_ID"
+              patterns:
+                - name: "emp_id_pattern"
+                  regex: "\\bEMP-\\d{4,8}\\b"
+                  score: 1.0
+            - name: "Email Regex"
+              supported_entity: "EMAIL"
+              patterns:
+                - name: "email_regex"
+                  regex: "((?!\\.)(?!.*\\.\\.)([a-zA-Z0-9_'+\\-\\.]*)[a-zA-Z0-9_+\\-]@([a-zA-Z0-9][a-zA-Z0-9\\-]*\\.)+[a-zA-Z]{2,})"
+                  score: 1.0
+          input:
+            entities: [API_KEY, JWT_TOKEN, EMPLOYEE_ID, CREDIT_CARD, US_SSN, EMAIL, PHONE_NUMBER, IBAN_CODE]
+          output:
+            entities: [API_KEY, JWT_TOKEN, EMPLOYEE_ID, CREDIT_CARD, US_SSN, EMAIL, PHONE_NUMBER, IBAN_CODE]
+  rails.co: |
+    # Presidio strict-block profile
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nemo-poc-presidio-mask-only
+  namespace: agents-poc
+data:
+  config.yaml: |
+    models:
+      - type: main
+        engine: openai
+        model: "RedHatAI/Qwen3.8-27B-NVFP4"
+        parameters:
+          base_url: "https://qwen3-8-27b-nvfp4-kserve-workload-svc.llm.svc.cluster.local:8000/v1"
+          api_key: "EMPTY"
+          max_tokens: 512
+          temperature: 0.2
+    rails:
+      input:
+        flows:
+          - mask sensitive data on input
+      output:
+        flows:
+          - mask sensitive data on output
+      config:
+        sensitive_data_detection:
+          recognizers:
+            - name: "Enterprise API Key Recognizer"
+              supported_entity: "API_KEY"
+              patterns:
+                - name: "maas_or_openai_key"
+                  regex: "\\bsk-(?:oai-)?[A-Za-z0-9_\\-]{8,}\\b"
+                  score: 1.0
+            - name: "JWT Bearer Token Recognizer"
+              supported_entity: "JWT_TOKEN"
+              patterns:
+                - name: "jwt_pattern"
+                  regex: "\\beyJ[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\b"
+                  score: 1.0
+            - name: "Corporate Employee ID Recognizer"
+              supported_entity: "EMPLOYEE_ID"
+              patterns:
+                - name: "emp_id_pattern"
+                  regex: "\\bEMP-\\d{4,8}\\b"
+                  score: 1.0
+            - name: "Email Regex"
+              supported_entity: "EMAIL"
+              patterns:
+                - name: "email_regex"
+                  regex: "((?!\\.)(?!.*\\.\\.)([a-zA-Z0-9_'+\\-\\.]*)[a-zA-Z0-9_+\\-]@([a-zA-Z0-9][a-zA-Z0-9\\-]*\\.)+[a-zA-Z]{2,})"
+                  score: 1.0
+          input:
+            entities: [API_KEY, JWT_TOKEN, EMPLOYEE_ID, CREDIT_CARD, US_SSN, EMAIL, PHONE_NUMBER, IP_ADDRESS, PERSON, LOCATION, IBAN_CODE]
+          output:
+            entities: [API_KEY, JWT_TOKEN, EMPLOYEE_ID, CREDIT_CARD, US_SSN, EMAIL, PHONE_NUMBER, IP_ADDRESS, PERSON, LOCATION, IBAN_CODE]
+  rails.co: |
+    # Presidio mask-only profile
+---
 apiVersion: trustyai.opendatahub.io/v1alpha1
 kind: NemoGuardrails
 metadata:
-  name: nemo-poc
+  name: nemo-poc-guardrails
   namespace: agents-poc
 spec:
   exposeRoute: true
+  replicas: 1
   nemoConfigs:
-    - name: default
+    - name: poc-enterprise-guard
+      default: true
       configMaps:
-        - nemo-poc-config
-  env:
-    - name: OPENAI_API_KEY
-      value: not-used
+        - nemo-poc-enterprise-guard
+    - name: presidio-strict-block
+      configMaps:
+        - nemo-poc-presidio-strict-block
+    - name: presidio-mask-only
+      configMaps:
+        - nemo-poc-presidio-mask-only
+---
+# Platform-wide Default Guardrail Catalog entry (auto-discovered by TrustyAI in redhat-ods-applications)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trustyai-service-operator-nemo-guardrails-default-poc-presidio
+  namespace: redhat-ods-applications
+  labels:
+    nemo-guardrails-config: "true"
+  annotations:
+    guardrail-actions: '["mask", "block"]'
+    guardrail-locations: '["input", "output"]'
+    guardrail-tags: '["pii", "presidio", "secrets", "prompt-injection", "safety", "enterprise-poc"]'
+    guardrail-description: "Enterprise PoC Guardrails: Microsoft Presidio PII/secrets masking + Wolf Defender Prompt Injection + Granite Guardian HAP + SQLi/XSS + Destructive Ops, Exfiltration & Regulated Advice policies."
+data:
+  config.yaml: |
+    passthrough: true
+    rails:
+      input:
+        flows:
+          - injection detection
+          - mask sensitive data on input
+      output:
+        flows:
+          - mask sensitive data on output
+      config:
+        injection_detection:
+          injections: [code, sqli, template, xss]
+        sensitive_data_detection:
+          recognizers:
+            - name: "Enterprise API Key Recognizer"
+              supported_entity: "API_KEY"
+              patterns:
+                - name: "maas_or_openai_key"
+                  regex: "\\bsk-(?:oai-)?[A-Za-z0-9_\\-]{8,}\\b"
+                  score: 1.0
+                - name: "aws_access_key"
+                  regex: "\\bAKIA[0-9A-Z]{16}\\b"
+                  score: 1.0
+            - name: "JWT Bearer Token Recognizer"
+              supported_entity: "JWT_TOKEN"
+              patterns:
+                - name: "jwt_pattern"
+                  regex: "\\beyJ[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\b"
+                  score: 1.0
+            - name: "Corporate Employee ID Recognizer"
+              supported_entity: "EMPLOYEE_ID"
+              patterns:
+                - name: "emp_id_pattern"
+                  regex: "\\bEMP-\\d{4,8}\\b"
+                  score: 1.0
+          input:
+            entities: [API_KEY, JWT_TOKEN, EMPLOYEE_ID, CREDIT_CARD, US_SSN, EMAIL_ADDRESS, PHONE_NUMBER, IP_ADDRESS, PERSON, LOCATION, IBAN_CODE]
+          output:
+            entities: [API_KEY, JWT_TOKEN, EMPLOYEE_ID, CREDIT_CARD, US_SSN, EMAIL_ADDRESS, PHONE_NUMBER, IP_ADDRESS, PERSON, LOCATION, IBAN_CODE]
+  rails.co: |
+    # Platform default Presidio + injection guardrail profile

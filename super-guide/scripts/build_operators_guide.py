@@ -496,12 +496,10 @@ if [ "$(oc get kuadrant kuadrant -n kuadrant-system -o jsonpath='{.status.condit
 fi
 oc wait kuadrant/kuadrant -n kuadrant-system --for=condition=Ready=true --timeout=300s
 
-# 3. Enable Authorino inbound/outbound TLS (required by MaaS 3.5+ before maas-api starts)
-oc annotate service authorino-authorino-authorization -n kuadrant-system \
-  service.beta.openshift.io/serving-cert-secret-name=authorino-server-cert --overwrite
+# 3. Trust OpenShift Service CA in Authorino (keep listener.tls.enabled=false to match Kuadrant's plaintext gRPC EnvoyFilter!)
 oc patch authorino authorino -n kuadrant-system --type=merge -p '{
   "spec":{
-    "listener":{"tls":{"enabled":true,"certSecretRef":{"name":"authorino-server-cert"}}},
+    "listener":{"tls":{"enabled":false}},
     "volumes":{"items":[{"name":"openshift-service-ca","mountPath":"/etc/ssl/certs/openshift-service-ca","configMaps":["openshift-service-ca.crt"],"items":[{"key":"service-ca.crt","path":"service-ca-bundle.crt"}]}]}
   }
 }'
@@ -861,9 +859,8 @@ spec:
     genAiStudio: true
     automl: true
     trainingJobs: true
-    externalModels: true
     gpuaas: true
-    maasAuthPolicies: true
+    # Fresh RHOAI 3.6 CEL rejects legacy externalModels & maasAuthPolicies keys; omit on new installs
     mcpRegistry: true
     globalProjectPrompts: true
     roleManagement: true

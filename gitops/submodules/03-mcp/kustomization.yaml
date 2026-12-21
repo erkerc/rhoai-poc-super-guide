@@ -2,4 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
+  - mcp-gateway.yaml
   - sample-mcp-server.yaml
+  - rhoai-mcp-server.yaml
+  - playground-mcp-configmap.yaml

@@ -28,9 +28,9 @@ spec:
     genAiStudio: true
     automl: true
     trainingJobs: true
-    externalModels: true
     gpuaas: true
-    maasAuthPolicies: true
+    # NOTE: On fresh RHOAI 3.6 installs, omit legacy `externalModels` and `maasAuthPolicies`
+    # (rejected by 3.6 OdhDashboardConfig CEL validation; external models use genAiStudioConfig below).
     mcpRegistry: true
     globalProjectPrompts: true
     roleManagement: true

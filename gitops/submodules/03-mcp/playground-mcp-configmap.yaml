@@ -1,0 +1,24 @@
+# Zero-Token MCP Server Registration for RHOAI 3.6 Gen AI Studio Playground
+# Registers OpenShift MCP, OpenShift AI MCP, and the Federated RHCL 1.5 MCP Gateway
+# directly so Playground users can attach and run tools without entering a bearer token.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-mcp-servers
+  namespace: redhat-ods-applications
+data:
+  OpenShift-MCP-Server: |
+    {
+      "url": "http://openshift-mcp-server.mcp-poc.svc.cluster.local:8080/mcp",
+      "description": "Red Hat OpenShift MCP Server (read-only, no token required). Inspect cluster pods, namespaces, projects, deployments, events, pod logs, and node metrics."
+    }
+  OpenShift-AI-MCP-Server: |
+    {
+      "url": "http://rhoai-mcp-server.mcp-poc.svc.cluster.local:8000/mcp",
+      "description": "Red Hat OpenShift AI MCP Server (read-only, no token required). Inspect Data Science Projects, KServe/LLMInferenceServices, Workbenches, Pipelines, Model Catalog, and llm-d Planner recommendations."
+    }
+  Federated-MCP-Gateway: |
+    {
+      "url": "https://mcp.REPLACE_CLUSTER_DOMAIN/mcp",
+      "description": "RHCL 1.5 Federated MCP Gateway (no token required). Exposes aggregated OpenShift (ocp_*) and OpenShift AI (rhoai_*) tools through a single governed MCP endpoint."
+    }

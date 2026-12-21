@@ -1362,43 +1362,268 @@ oc get mcpservers --all-namespaces"""
     )
 
     rhoai36_mcp_notes = """<ul>
-  <li><strong>MCP Lifecycle Operator is GA (RHOAI 3.6):</strong> Full Red Hat production support for deploying/managing <code>MCPServer</code> workloads (auto-creates Deployment, Service, least-privilege NetworkPolicy, and verifies the MCP endpoint). Gateway integration (<code>spec.gateway</code>) and AI Hub MCP Catalog remain Technology Preview.</li>
-  <li><strong>Feast MCP Server (GA):</strong> Connect MCP-compatible AI agents to Feature Store online features with OIDC + Kubernetes RBAC (enable in <code>FeatureStore</code> CR; discoverable in AI Hub MCP Catalog; included in disconnected catalogs).</li>
-  <li><strong>Guardrails Migration in 3.6:</strong> <code>NemoGuardrails.spec.MCPGatewayConfig</code> is <strong>removed</strong> in RHOAI 3.6 — migrate MCP Gateway guardrail enforcement to RHCL 1.5 <code>MCPGateway</code> CRs.</li>
-  <li><strong>Dashboard Security Gate (OpenShift MCP Server):</strong> The Dashboard disables <strong>Deploy</strong> for the Red Hat OpenShift MCP server until an MCP Gateway with guardrails is present.</li>
+  <li><strong>MCP Lifecycle Operator is GA (RHOAI 3.6):</strong> Uses <code>mcp.x-k8s.io/v1beta1</code> with native <code>spec.gateway</code> (<code>provider: kuadrant</code>, <code>configRef</code>) and <code>spec.network.ingressFrom</code>. Auto-creates Deployment, Service, least-privilege NetworkPolicy, and runs MCP handshake verification (<code>Verified=True</code>).</li>
+  <li><strong>OpenShift MCP + OpenShift AI MCP (Zero-Token Playground Mode):</strong> Deploy both signed Red Hat servers (<code>openshift-mcp-server-rhel9</code> and <code>odh-rhoai-mcp-rhel9</code>) in read-only ServiceAccount mode (<code>RHOAI_MCP_OIDC_ENABLED=false</code>) and register them in <code>ConfigMap/gen-ai-aa-mcp-servers</code> (<code>redhat-ods-applications</code>) so Gen AI Studio Playground users can invoke cluster &amp; RHOAI tools without entering a bearer token.</li>
+  <li><strong>RHCL 1.5.2 MCP Gateway Listener Pattern:</strong> Use a single hostname-less HTTPS listener on <code>Gateway/mcp-gateway</code> paired with <code>MCPGatewayExtension.spec.publicHost</code>, a passthrough <code>Route</code>, and <code>section-name: https</code> + <code>route-hostname</code> in each server's gateway ConfigMap (prevents <code>no matching mcpgatewayextensions for attached listener</code>).</li>
+  <li><strong>Feast MCP Server (GA) &amp; Guardrails Migration:</strong> Feast MCP is GA; <code>NemoGuardrails.spec.MCPGatewayConfig</code> is removed in 3.6 (use RHCL 1.5 <code>MCPGateway</code> CRs).</li>
 </ul>"""
 
-    rhoai36_mcp_netpol = """# RHOAI 3.6 Workaround for HTTP 504 when Gateway data-plane runs in a separate namespace
-# Explicit spec.network.ingressFrom replaces the default Lifecycle Operator NetworkPolicy peers
-apiVersion: mcp.x-k8s.io/v1alpha1
-kind: MCPServer
-metadata:
-  name: poc-status
-  namespace: mcp-test
+    rhoai36_mcp_servers = """# 1. Create namespace & RHCL 1.5 Federated MCP Gateway (hostname-less HTTPS listener + passthrough Route)
+CLUSTER_DOMAIN=$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')
+oc new-project mcp-poc || oc project mcp-poc
+
+cat <<EOF | oc apply -f -
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: mcp-selfsigned-issuer, namespace: mcp-poc }
+spec: { selfSigned: {} }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: mcp-gateway-tls, namespace: mcp-poc }
 spec:
+  secretName: mcp-gateway-tls
+  dnsNames: ["mcp.${CLUSTER_DOMAIN}", "openshift-mcp.${CLUSTER_DOMAIN}", "rhoai-mcp.${CLUSTER_DOMAIN}"]
+  issuerRef: { name: mcp-selfsigned-issuer, kind: Issuer }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: mcp-gateway, namespace: mcp-poc }
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls: { mode: Terminate, certificateRefs: [{ name: mcp-gateway-tls }] }
+      allowedRoutes: { namespaces: { from: All } }
+---
+apiVersion: mcp.kuadrant.io/v1alpha1
+kind: MCPGatewayExtension
+metadata: { name: mcp-poc-gateway, namespace: mcp-poc }
+spec:
+  publicHost: "mcp.${CLUSTER_DOMAIN}"
+  targetRef: { group: gateway.networking.k8s.io, kind: Gateway, name: mcp-gateway, namespace: mcp-poc, sectionName: https }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata: { name: mcp-gateway, namespace: mcp-poc }
+spec:
+  host: "mcp.${CLUSTER_DOMAIN}"
+  to: { kind: Service, name: mcp-gateway-openshift-default }
+  port: { targetPort: https }
+  tls: { termination: passthrough, insecureEdgeTerminationPolicy: Redirect }
+EOF
+
+# 2. Deploy OpenShift MCP Server (v1beta1, read-only, zero-token, prefix: ocp_)
+cat <<EOF | oc apply -f -
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: openshift-mcp-server, namespace: mcp-poc }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: openshift-mcp-server-view }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view }
+subjects: [{ kind: ServiceAccount, name: openshift-mcp-server, namespace: mcp-poc }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: openshift-mcp-server-config, namespace: mcp-poc }
+data:
+  config.toml: |
+    log_level = 2
+    port = "8080"
+    read_only = true
+    toolsets = ["core", "config"]
+    cluster_auth_mode = "kubeconfig"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: mcp-gateway-config, namespace: mcp-poc }
+data:
+  extension-name: mcp-poc-gateway
+  extension-namespace: mcp-poc
+  prefix: ocp_
+  route-hostname: "openshift-mcp.${CLUSTER_DOMAIN}"
+  section-name: https
+---
+apiVersion: mcp.x-k8s.io/v1beta1
+kind: MCPServer
+metadata: { name: openshift-mcp-server, namespace: mcp-poc }
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: registry.redhat.io/openshift-mcp/openshift-mcp-server-rhel9@sha256:a551fd58f7b2a7505a76ba2109ae5a8f031606605490c9c68d60f91f502f6fe5
+  config:
+    port: 8080
+    path: /mcp
+    arguments: ["--config", "/etc/openshift-mcp/config.toml"]
+    storage:
+      - path: /etc/openshift-mcp
+        permissions: ReadOnly
+        source: { type: ConfigMap, configMap: { name: openshift-mcp-server-config } }
+  gateway: { provider: kuadrant, configRef: mcp-gateway-config }
   network:
     ingressFrom:
-      - namespaceSelector:
-          matchLabels:
-            kubernetes.io/metadata.name: redhat-ods-applications  # Lifecycle Operator
-      - namespaceSelector:
-          matchLabels:
-            kubernetes.io/metadata.name: mcp-system               # MCPGatewayExtension broker
-      - namespaceSelector:
-          matchLabels:
-            kubernetes.io/metadata.name: gateway-system           # Gateway data-plane pods"""
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: redhat-ods-applications } }
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: mcp-poc } }
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: openshift-ingress } }
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: llm } }
+      - namespaceSelector: { matchLabels: { opendatahub.io/dashboard: "true" } }
+  runtime:
+    replicas: 1
+    security: { serviceAccountName: openshift-mcp-server }
+    health: { readinessProbe: { tcpSocket: { port: 8080 } } }
+EOF
+
+# 3. Deploy Red Hat OpenShift AI MCP Server (v1beta1, read-only, zero-token, prefix: rhoai_)
+# Tip: For multi-user OIDC token passthrough instead of zero-token Playground, set RHOAI_MCP_OIDC_ENABLED="true".
+cat <<EOF | oc apply -f -
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: rhoai-mcp-server, namespace: mcp-poc }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: rhoai-mcp-server-readonly }
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces","nodes","pods","pods/log","services","events","configmaps","persistentvolumeclaims","serviceaccounts"]
+    verbs: ["get","list","watch"]
+  - apiGroups: ["apps","project.openshift.io","route.openshift.io","serving.kserve.io","kubeflow.org","trainer.kubeflow.org","datasciencepipelinesapplications.opendatahub.io","modelregistry.opendatahub.io","infrastructure.opendatahub.io","opendatahub.io","datasciencecluster.opendatahub.io","trustyai.opendatahub.io","evalhub.trustyai.opendatahub.io","maas.opendatahub.io","mlflow.opendatahub.io","mcp.x-k8s.io"]
+    resources: ["*"]
+    verbs: ["get","list","watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: rhoai-mcp-server-readonly }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: rhoai-mcp-server-readonly }
+subjects: [{ kind: ServiceAccount, name: rhoai-mcp-server, namespace: mcp-poc }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rhoai-mcp-service-ca
+  namespace: mcp-poc
+  annotations: { service.beta.openshift.io/inject-cabundle: "true" }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: rhoai-mcp-gateway-config, namespace: mcp-poc }
+data:
+  extension-name: mcp-poc-gateway
+  extension-namespace: mcp-poc
+  prefix: rhoai_
+  route-hostname: "rhoai-mcp.${CLUSTER_DOMAIN}"
+  section-name: https
+---
+apiVersion: mcp.x-k8s.io/v1beta1
+kind: MCPServer
+metadata: { name: rhoai-mcp-server, namespace: mcp-poc }
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: registry.redhat.io/rhoai/odh-rhoai-mcp-rhel9@sha256:9215108a29711d21afd0fc937e5e7a71eaa03e467436a689e562e3d23e5e30c5
+  config:
+    port: 8000
+    path: /mcp
+    arguments: ["--transport", "streamable-http"]
+    env:
+      - { name: RHOAI_MCP_TRANSPORT, value: streamable-http }
+      - { name: RHOAI_MCP_HOST, value: 0.0.0.0 }
+      - { name: RHOAI_MCP_PORT, value: "8000" }
+      - { name: RHOAI_MCP_AUTH_MODE, value: auto }
+      - { name: RHOAI_MCP_READ_ONLY_MODE, value: "true" }
+      - { name: RHOAI_MCP_ENABLE_DANGEROUS_OPERATIONS, value: "false" }
+      - { name: RHOAI_MCP_OIDC_ENABLED, value: "false" }
+      - { name: RHOAI_MCP_PLANNER_MODEL_CATALOG_URL, value: "https://model-catalog.rhoai-model-registries.svc:8443" }
+      - { name: MODEL_CATALOG_CA_BUNDLE, value: /etc/pki/service-ca/service-ca.crt }
+    storage:
+      - path: /etc/pki/service-ca
+        permissions: ReadOnly
+        source: { type: ConfigMap, configMap: { name: rhoai-mcp-service-ca } }
+      - path: /tmp
+        permissions: ReadWrite
+        source: { type: EmptyDir, emptyDir: {} }
+  gateway: { provider: kuadrant, configRef: rhoai-mcp-gateway-config }
+  network:
+    ingressFrom:
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: redhat-ods-applications } }
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: mcp-poc } }
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: openshift-ingress } }
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: llm } }
+      - namespaceSelector: { matchLabels: { opendatahub.io/dashboard: "true" } }
+  runtime:
+    replicas: 1
+    security: { serviceAccountName: rhoai-mcp-server }
+    health:
+      livenessProbe: { httpGet: { path: /health, port: 8000 } }
+      readinessProbe: { httpGet: { path: /health, port: 8000 } }
+EOF
+
+# 4. Verify BOTH servers report Accepted=True, Available=True, Verified=True, GatewayRegistered=True
+oc get mcpserver -n mcp-poc"""
+
+    rhoai36_playground_mcp = """# Register all 3 zero-token MCP endpoints in Gen AI Studio Playground (redhat-ods-applications)
+CLUSTER_DOMAIN=$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')
+
+cat <<EOF | oc apply -f -
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-mcp-servers
+  namespace: redhat-ods-applications
+data:
+  OpenShift-MCP-Server: |
+    {
+      "url": "http://openshift-mcp-server.mcp-poc.svc.cluster.local:8080/mcp",
+      "description": "Red Hat OpenShift MCP Server (read-only, no token required). Inspect cluster pods, namespaces, projects, deployments, events, pod logs, and node metrics."
+    }
+  OpenShift-AI-MCP-Server: |
+    {
+      "url": "http://rhoai-mcp-server.mcp-poc.svc.cluster.local:8000/mcp",
+      "description": "Red Hat OpenShift AI MCP Server (read-only, no token required). Inspect Data Science Projects, KServe/LLMInferenceServices, Workbenches, Pipelines, Model Catalog, and llm-d Planner recommendations."
+    }
+  Federated-MCP-Gateway: |
+    {
+      "url": "https://mcp.${CLUSTER_DOMAIN}/mcp",
+      "description": "RHCL 1.5 Federated MCP Gateway (no token required). Aggregates OpenShift (ocp_*) and OpenShift AI (rhoai_*) tools behind a single governed MCP endpoint."
+    }
+EOF
+
+# Playground UI Usage (Zero Token):
+# 1. Open RHOAI Dashboard -> Gen AI studio -> AI asset endpoints -> MCP servers (confirm Connected, no lock icon).
+# 2. Select OpenShift-MCP-Server and/or OpenShift-AI-MCP-Server -> click "Try in Playground".
+# 3. Try prompts:
+#    - "List all pods running in the llm namespace and summarize their status."
+#    - "List my OpenShift AI Data Science Projects and deployed LLMInferenceServices."
+#    - "Recommend a GPU deployment configuration from the Model Catalog using llm-d Planner."
+
+# Optional CLI verification against the federated gateway (no Authorization header needed):
+SID=$(curl -skD - -o /dev/null -X POST "https://mcp.${CLUSTER_DOMAIN}/mcp" \\
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"poc","version":"1.0"}}}' \\
+  | awk -F': ' 'tolower($1)=="mcp-session-id"{gsub(/\\r/,"",$2); print $2}')
+curl -sk -X POST "https://mcp.${CLUSTER_DOMAIN}/mcp" \\
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \\
+  -H "Mcp-Session-Id: ${SID}" \\
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'"""
 
     parts.append(
         step_section(
             sid="rhoai36",
             step_num="",
             kicker="RHOAI 3.6 Upgrades",
-            title="MCP Lifecycle GA, Feast MCP &amp; NetworkPolicy Workaround",
-            lede="MCP Lifecycle Operator graduates to GA in RHOAI 3.6 alongside Feast MCP, Dashboard guardrails gating, and automatic operand NetworkPolicies.",
+            title="OpenShift MCP, OpenShift AI MCP &amp; Zero-Token Playground Setup",
+            lede="Deploy OpenShift MCP + OpenShift AI MCP (mcp.x-k8s.io/v1beta1), federate on RHCL 1.5 MCP Gateway, and expose both in Gen AI Studio Playground without requiring any token.",
             icon_placeholder="__ICO_RH_AI__",
             body_html=(
                 pt.fold_note("What's New &amp; Changed for MCP in RHOAI 3.6", rhoai36_mcp_notes, kind="info", hint="4 key 3.6 updates")
-                + pt.fold_code("RHOAI 3.6 MCPServer spec.network.ingressFrom (Fixes Cross-Namespace 504)", rhoai36_mcp_netpol, "YAML")
+                + pt.fold_code("YAML &amp; CLI · Deploy RHCL 1.5 Gateway + OpenShift MCP + OpenShift AI MCP (v1beta1)", rhoai36_mcp_servers, "YAML / Bash")
+                + pt.fold_code("YAML &amp; CLI · Zero-Token Gen AI Studio Playground Registration (gen-ai-aa-mcp-servers)", rhoai36_playground_mcp, "YAML / Bash")
             ),
             track_step=False,
         )
