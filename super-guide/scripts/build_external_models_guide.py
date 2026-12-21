@@ -279,12 +279,13 @@ oc get maastenantconfig -n models-as-a-service
 oc get ns llm >/dev/null 2>&1 || oc new-project llm
 oc label ns llm maas.opendatahub.io/gateway-access=true --overwrite
 
-# 4. Enable External Models tab & GenAI Studio external custom endpoints in Dashboard UI
+# 4. Enable GenAI Studio external custom endpoints in Dashboard UI
+# Note: On upgraded 3.5->3.6 clusters, `externalModels: true` shows AI hub -> Models -> External models;
+# on fresh 3.6 installs, omit `externalModels` if CEL rejects it and use `genAiStudioConfig.aiAssetCustomEndpoints`.
 oc patch odhdashboardconfig odh-dashboard-config -n redhat-ods-applications \\
   --type=merge -p '{
     "spec": {
       "dashboardConfig": {
-        "externalModels": true,
         "aiAssetCustomEndpoints": true,
         "modelAsService": true
       },
@@ -499,6 +500,135 @@ oc get externalprovider anthropic-provider -n llm
 oc get externalmodel claude-sonnet -n llm"""
 
 
+YAML_GEMINI_AI_STUDIO = """# Option A (Recommended for PoC / Static Key) — Google Gemini Developer API (AI Studio)
+# Uses Google's OpenAI-compatible Chat Completions endpoint at generativelanguage.googleapis.com
+# with a static AI Studio API key (AIza...) — no hourly OAuth2 token rotation required.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gemini-api-key
+  namespace: llm
+  labels:
+    # CRITICAL: Required for Praxis/IPP to inject the upstream API key
+    inference.llm-d.ai/ipp-managed: "true"
+type: Opaque
+stringData:
+  api-key: REPLACE_GEMINI_API_KEY
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalProvider
+metadata:
+  name: google-gemini-provider
+  namespace: llm
+spec:
+  provider: openai
+  endpoint: generativelanguage.googleapis.com
+  auth:
+    type: apikey
+    secretRef:
+      name: gemini-api-key
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gemini-2-5-flash
+  namespace: llm
+spec:
+  modelName: gemini-2-5-flash
+  externalProviderRefs:
+    - ref:
+        name: google-gemini-provider
+      targetModel: gemini-2.5-flash
+      apiFormat: openai-chat
+      path: /v1beta/openai/chat/completions
+      weight: 100
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gemini-2-5-pro
+  namespace: llm
+spec:
+  modelName: gemini-2-5-pro
+  externalProviderRefs:
+    - ref:
+        name: google-gemini-provider
+      targetModel: gemini-2.5-pro
+      apiFormat: openai-chat
+      path: /v1beta/openai/chat/completions
+      weight: 100"""
+
+
+YAML_GEMINI_VERTEX = """# Option B (Enterprise GCP) — Google Vertex AI Gemini (`provider: vertex-openai`)
+# Official RHOAI 3.6 Vertex AI OpenAI-compatible endpoint:
+#   - targetModel MUST use publisher/model format: `google/gemini-2.5-flash` (NOT `gemini-2.5-flash`)
+#   - In RHOAI 3.6.0, ai-gateway-controller accepts `auth.type: apikey` (sends Authorization: Bearer).
+#     Generate the OAuth2 access token with `gcloud auth print-access-token` and refresh hourly via CronJob.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vertex-access-token
+  namespace: llm
+  labels:
+    inference.llm-d.ai/ipp-managed: "true"
+type: Opaque
+stringData:
+  api-key: REPLACE_GCLOUD_OAUTH2_ACCESS_TOKEN
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalProvider
+metadata:
+  name: vertex-gemini-provider
+  namespace: llm
+spec:
+  provider: vertex-openai
+  endpoint: us-central1-aiplatform.googleapis.com
+  auth:
+    type: apikey
+    secretRef:
+      name: vertex-access-token
+  config:
+    project: REPLACE_GCP_PROJECT_ID
+    location: us-central1
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: vertex-gemini-2-5-flash
+  namespace: llm
+spec:
+  modelName: vertex-gemini-2-5-flash
+  externalProviderRefs:
+    - ref:
+        name: vertex-gemini-provider
+      targetModel: google/gemini-2.5-flash
+      apiFormat: openai-chat
+      path: /v1/projects/{project}/locations/{location}/endpoints/openapi/chat/completions
+      weight: 100"""
+
+
+CMD_GEMINI_CLI = """# 1. Create labeled Gemini API Key Secret (from Google AI Studio: https://aistudio.google.com/apikey)
+export GEMINI_UPSTREAM_KEY="AIza-REPLACE_ME"
+oc create secret generic gemini-api-key \\
+  --from-literal=api-key="${GEMINI_UPSTREAM_KEY}" \\
+  -n llm --dry-run=client -o yaml | oc apply -f -
+oc label secret gemini-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
+unset GEMINI_UPSTREAM_KEY
+
+# 2. Apply Google Gemini ExternalProvider, ExternalModels & MaaSModelRefs
+oc apply -f gitops/submodules/08-external-models/google-gemini.yaml
+
+# 3. Verify Ready status
+oc get externalprovider google-gemini-provider -n llm
+oc get externalmodel gemini-2-5-flash gemini-2-5-pro -n llm
+oc get maasmodelref gemini-2-5-flash gemini-2-5-pro -n llm
+
+# (For Option B — Vertex AI token refresh every 45 min:)
+# oc create secret generic vertex-access-token --from-literal=api-key="$(gcloud auth print-access-token)" \\
+#   -n llm --dry-run=client -o yaml | oc apply -f -
+# oc label secret vertex-access-token inference.llm-d.ai/ipp-managed=true -n llm --overwrite"""
+
+
 YAML_ENTERPRISE_MULTI = """# Optional Pattern A — Azure OpenAI (api-key header + templated deployment path)
 apiVersion: inference.opendatahub.io/v1alpha1
 kind: ExternalProvider
@@ -664,6 +794,16 @@ spec:
       tokenRateLimits:
         - limit: 20000
           window: 1h
+    - name: gemini-2-5-flash
+      namespace: llm
+      tokenRateLimits:
+        - limit: 20000
+          window: 1h
+    - name: gemini-2-5-pro
+      namespace: llm
+      tokenRateLimits:
+        - limit: 20000
+          window: 1h
 ---
 # 3) MaaSAuthPolicy (REQUIRED pairing with MaaSSubscription so MaaSModelRef reaches Ready)
 apiVersion: maas.opendatahub.io/v1alpha1
@@ -686,6 +826,10 @@ spec:
     - name: gpt-4o-responses
       namespace: llm
     - name: claude-sonnet
+      namespace: llm
+    - name: gemini-2-5-flash
+      namespace: llm
+    - name: gemini-2-5-pro
       namespace: llm"""
 
 
@@ -740,7 +884,17 @@ curl -fsS -X POST "https://${MAAS_HOST}/llm/claude-sonnet/v1/chat/completions" \
     "messages": [{"role": "user", "content": "Say hello from Claude via OpenAI translation."}]
   }' | jq '{model, content: .choices[0].message.content}'
 
-# 5. Negative check: missing MaaS API key MUST return HTTP 401 Unauthorized
+# 5. Google Gemini 2.5 Flash — Unified MaaS OpenAI Chat Completions (AI Studio or Vertex AI)
+curl -fsS -X POST "https://${MAAS_HOST}/v1/chat/completions" \\
+  -H "Authorization: Bearer ${MAAS_API_KEY}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "gemini-2-5-flash",
+    "max_tokens": 100,
+    "messages": [{"role": "user", "content": "Say hello from Google Gemini via RHOAI 3.6 MaaS."}]
+  }' | jq '{model, content: .choices[0].message.content, usage}'
+
+# 6. Negative check: missing MaaS API key MUST return HTTP 401 Unauthorized
 curl -s -o /dev/null -w "Unauthenticated HTTP status: %{http_code}\\n" \\
   -X POST "https://${MAAS_HOST}/v1/messages" \\
   -H "Content-Type: application/json" \\
@@ -778,10 +932,10 @@ PY"""
 CMD_CLEANUP = """# Optional rollback: remove external models, providers, governance, and Secrets
 oc delete maasauthpolicy external-models-access -n models-as-a-service --ignore-not-found
 oc delete maassubscription external-models-tier -n models-as-a-service --ignore-not-found
-oc delete maasmodelref gpt-4o gpt-4o-responses claude-sonnet -n llm --ignore-not-found
-oc delete externalmodel gpt-4o gpt-4o-responses claude-sonnet -n llm --ignore-not-found
-oc delete externalprovider openai-provider anthropic-provider -n llm --ignore-not-found
-oc delete secret openai-api-key anthropic-api-key -n llm --ignore-not-found"""
+oc delete maasmodelref gpt-4o gpt-4o-responses claude-sonnet gemini-2-5-flash gemini-2-5-pro -n llm --ignore-not-found
+oc delete externalmodel gpt-4o gpt-4o-responses claude-sonnet gemini-2-5-flash gemini-2-5-pro -n llm --ignore-not-found
+oc delete externalprovider openai-provider anthropic-provider google-gemini-provider -n llm --ignore-not-found
+oc delete secret openai-api-key anthropic-api-key gemini-api-key -n llm --ignore-not-found"""
 
 
 # ---------------------------------------------------------------------------
@@ -832,6 +986,14 @@ FORMAT_MATRIX_HTML = """<h3>Supported API Formats, Passthrough &amp; Auth Header
       <td><code>Authorization: Bearer</code></td>
       <td>OpenAI: <code>Bearer</code></td>
       <td>Preserves Responses API payloads &amp; streaming · Provider-level quota only</td>
+    </tr>
+    <tr>
+      <td><code>/v1/chat/completions</code></td>
+      <td><code>openai-chat</code> (Gemini)</td>
+      <td>Direct OpenAI-compat / Vertex rewrite</td>
+      <td><code>Authorization: Bearer</code></td>
+      <td>AI Studio: <code>Bearer</code> (API key) · Vertex: <code>Bearer</code> (OAuth2)</td>
+      <td><strong>Metered</strong> · AI Studio path <code>/v1beta/openai/chat/completions</code>; Vertex <code>targetModel</code> must be <code>google/gemini-*</code></td>
     </tr>
     <tr>
       <td><code>/v1/messages</code></td>
@@ -1009,6 +1171,32 @@ def build_sections() -> str:
     )
 
     parts.append(
+        '<section id="step3b" data-step="s3b">'
+        + sec_head("__ICO_RH_AI__", "Step 03B · Google Gemini", "Expose Google Gemini (AI Studio API Key or Vertex AI)", "s3b")
+        + '<p class="lede">Expose <strong>Gemini 2.5 Flash / Pro</strong> through the MaaS Gateway using either Google AI Studio&apos;s OpenAI-compatible endpoint (static API key, recommended for PoCs) or enterprise <strong>Google Vertex AI</strong> (<code>provider: vertex-openai</code>).</p>'
+        + pt.fold_note(
+            "AI Studio vs. Google Vertex AI in RHOAI 3.6.0 (Choose Your Pattern)",
+            (
+                "<div class=\"tw\"><table>"
+                "<thead><tr><th>Field</th><th>Option A: Gemini Developer API (AI Studio)</th><th>Option B: Google Vertex AI (Enterprise GCP)</th></tr></thead>"
+                "<tbody>"
+                "<tr><td><code>spec.provider</code></td><td><code>openai</code></td><td><code>vertex-openai</code></td></tr>"
+                "<tr><td><code>spec.endpoint</code></td><td><code>generativelanguage.googleapis.com</code></td><td><code>&lt;region&gt;-aiplatform.googleapis.com</code></td></tr>"
+                "<tr><td><code>path</code></td><td><code>/v1beta/openai/chat/completions</code></td><td><code>/v1/projects/{project}/locations/{location}/endpoints/openapi/chat/completions</code></td></tr>"
+                "<tr><td><code>targetModel</code></td><td><code>gemini-2.5-flash</code>, <code>gemini-2.5-pro</code></td><td><strong><code>google/gemini-2.5-flash</code></strong> (<code>publisher/model</code> required!)</td></tr>"
+                "<tr><td><code>spec.auth</code></td><td><code>apikey</code> — static AI Studio key (<code>AIza...</code>), never expires hourly</td><td><code>apikey</code> — OAuth2 token from <code>gcloud auth print-access-token</code> (refresh hourly via CronJob in 3.6.0)</td></tr>"
+                "</tbody></table></div>"
+            ),
+            kind="info",
+            hint="Gemini AI Studio vs. Vertex AI",
+        )
+        + pt.fold_code("Option A · Google Gemini AI Studio YAML (Secret + ExternalProvider + ExternalModel)", YAML_GEMINI_AI_STUDIO, "YAML")
+        + pt.fold_code("Option B · Google Vertex AI Gemini YAML (vertex-openai + publisher/model)", YAML_GEMINI_VERTEX, "YAML")
+        + pt.fold_code("Apply Google Gemini Secret, Provider &amp; Models via oc CLI", CMD_GEMINI_CLI, "Bash / oc")
+        + '</section>'
+    )
+
+    parts.append(
         '<section id="step4" data-step="s4">'
         + sec_head("__ICO_STD_CLUSTER__", "Step 04 · Enterprise Clouds (Optional)", "Azure OpenAI, Vertex AI Claude, AWS Bedrock &amp; Weighted Routing", "s4")
         + '<p class="lede">Optionally connect enterprise cloud endpoints (<code>azure</code>, <code>vertex</code> OAuth2, <code>bedrock</code> SigV4) or split traffic across providers using <code>weight</code>.</p>'
@@ -1069,6 +1257,7 @@ def main() -> None:
         ("step1", "01", "Pre-Flight & UI"),
         ("step2", "02", "OpenAI Models"),
         ("step3", "03", "Anthropic Claude"),
+        ("step3b", "3B", "Google Gemini"),
         ("step4", "04", "Cloud & Weights"),
         ("step5", "05", "MaaS Governance"),
         ("step6", "06", "Verify & Tools"),
@@ -1078,7 +1267,7 @@ def main() -> None:
     badges_html = (
         '<span class="chip v">External Egress GA (RHOAI 3.6.0)</span>'
         '<span class="chip tp">Passthrough · Praxis · Dashboard CRUD</span>'
-        '<span class="chip d">OpenAI · Claude · Cloud LLMs</span>'
+        '<span class="chip d">OpenAI · Claude · Gemini · Cloud</span>'
         '<span class="chip dark">Module 08 · Serving</span>'
     )
 
@@ -1097,10 +1286,10 @@ def main() -> None:
 
     pt.render_subguide(
         module_id="external-models",
-        page_title="External Models (OpenAI, Claude & Cloud LLMs) — Red Hat AI PoC",
+        page_title="External Models (OpenAI, Claude, Gemini & Cloud LLMs) — Red Hat AI PoC",
         eyebrow="Red Hat OpenShift AI 3.6 · Module 08 · External Models, Praxis & Multi-Provider Passthrough",
-        h1="External Models (OpenAI, Claude &amp; Cloud LLMs)",
-        subtitle="Govern OpenAI, Anthropic Claude, and cloud LLMs through MaaS (GA in 3.6) with Praxis ExtProc, native API passthrough, and single-URL routing.",
+        h1="External Models (OpenAI, Claude, Gemini &amp; Cloud LLMs)",
+        subtitle="Govern OpenAI, Anthropic Claude, Google Gemini (AI Studio & Vertex AI), and cloud LLMs through MaaS (GA in 3.6) with Praxis ExtProc, native API passthrough, and single-URL routing.",
         badges_html=badges_html,
         skus=[
             ("ICO_RH_AI", "OpenShift AI 3.6.0"),

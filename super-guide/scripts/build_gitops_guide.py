@@ -317,13 +317,19 @@ oc get configmap gen-ai-aa-mcp-servers -n redhat-ods-applications"""
 
 CMD_SUB_04_AGENTS = """cd gitops
 
-# Deploys NemoGuardrails with Microsoft Presidio (custom API_KEY/JWT/EMPLOYEE_ID + PII),
-# Wolf Defender Prompt Injection, Granite Guardian HAP, SQLi/XSS, and Destructive-Ops/Compliance policies
+# 1. Deploys NemoGuardrails with Microsoft Presidio (custom API_KEY/JWT/EMPLOYEE_ID + PII),
+#    Wolf Defender Prompt Injection, Granite Guardian HAP, SQLi/XSS, and Destructive-Ops/Compliance policies
 oc apply -k submodules/04-agents
 
 # Verify NeMo Guardrails Ready & platform default guardrail catalog entry
 oc wait --for=jsonpath='{.status.phase}'=Ready nemoguardrails/nemo-poc-guardrails -n agents-poc --timeout=180s
-oc get configmap -l nemo-guardrails-config=true -n redhat-ods-applications"""
+oc get configmap -l nemo-guardrails-config=true -n redhat-ods-applications
+
+# 2. Optional (RHOAI 3.6 GA): Deploy MaaS Gateway Guardrails (AIGuardrail + aiGatewayMode: true)
+#    (Skip on tenants that also serve ExternalModel CRs in 3.6.0)
+oc apply -f submodules/04-agents/maas-gateway-guardrails.yaml
+oc get aiguardrail maas-poc-guardrail -n models-as-a-service
+oc get deploy -n redhat-ai-gateway-infra | grep nemo-maas-guardrails"""
 
 CMD_SUB_05_MLFLOW = """cd gitops
 
@@ -351,7 +357,7 @@ oc get pods -n poc-workbench"""
 
 CMD_SUB_08_EXTERNAL_MODELS = """cd gitops
 
-# 1. Apply OpenAI & Anthropic Claude ExternalProvider, ExternalModel, MaaSModelRef & Governance
+# 1. Apply OpenAI, Anthropic Claude & Google Gemini ExternalProvider, ExternalModel, MaaSModelRef & Governance
 oc apply -k submodules/08-external-models
 
 # 2. Inject real provider API keys out-of-band (keep real keys out of Git!)
@@ -365,6 +371,11 @@ oc create secret generic anthropic-api-key \\
   --from-literal=api-key="${ANTHROPIC_UPSTREAM_KEY}" \\
   -n llm --dry-run=client -o yaml | oc apply -f -
 oc label secret anthropic-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
+
+oc create secret generic gemini-api-key \\
+  --from-literal=api-key="${GEMINI_UPSTREAM_KEY}" \\
+  -n llm --dry-run=client -o yaml | oc apply -f -
+oc label secret gemini-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
 
 # 3. Verify ExternalProvider, ExternalModel, MaaSModelRef & auto-created Istio egress
 oc get externalprovider,externalmodel,maasmodelref -n llm

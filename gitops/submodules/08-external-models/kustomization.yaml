@@ -4,4 +4,5 @@ resources:
   - secrets.yaml
   - openai.yaml
   - anthropic-claude.yaml
+  - google-gemini.yaml
   - maas-governance.yaml

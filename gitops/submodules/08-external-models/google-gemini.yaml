@@ -1,0 +1,117 @@
+# =============================================================================
+# Option A (Active Default): Google Gemini via Gemini Developer API (AI Studio)
+# Uses a static Gemini API key (AIza...) — no hourly OAuth token refresh needed!
+# Endpoint uses Google's OpenAI-compatible Chat Completions API so MaaS token
+# rate limits, metering, and standard OpenAI SDKs work out of the box.
+# =============================================================================
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalProvider
+metadata:
+  name: google-gemini-provider
+  namespace: llm
+spec:
+  provider: openai
+  endpoint: generativelanguage.googleapis.com
+  auth:
+    type: apikey
+    secretRef:
+      name: gemini-api-key
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gemini-2-5-flash
+  namespace: llm
+  annotations:
+    openshift.io/description: Google Gemini 2.5 Flash via Gemini Developer API (OpenAI-compatible)
+spec:
+  modelName: gemini-2-5-flash
+  externalProviderRefs:
+    - ref:
+        name: google-gemini-provider
+      targetModel: gemini-2.5-flash
+      apiFormat: openai-chat
+      path: /v1beta/openai/chat/completions
+      weight: 100
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gemini-2-5-pro
+  namespace: llm
+  annotations:
+    openshift.io/description: Google Gemini 2.5 Pro via Gemini Developer API (OpenAI-compatible)
+spec:
+  modelName: gemini-2-5-pro
+  externalProviderRefs:
+    - ref:
+        name: google-gemini-provider
+      targetModel: gemini-2.5-pro
+      apiFormat: openai-chat
+      path: /v1beta/openai/chat/completions
+      weight: 100
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gemini-2-5-flash
+  namespace: llm
+  annotations:
+    openshift.io/display-name: Google Gemini 2.5 Flash (External)
+    opendatahub.io/genai-use-case: chat,agents
+spec:
+  modelRef:
+    kind: ExternalModel
+    name: gemini-2-5-flash
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gemini-2-5-pro
+  namespace: llm
+  annotations:
+    openshift.io/display-name: Google Gemini 2.5 Pro (External)
+    opendatahub.io/genai-use-case: chat,reasoning
+spec:
+  modelRef:
+    kind: ExternalModel
+    name: gemini-2-5-pro
+
+# =============================================================================
+# Option B (Enterprise GCP): Google Vertex AI Gemini (`provider: vertex-openai`)
+# NOTE (RHOAI 3.6.0):
+#   - targetModel MUST use publisher/model format: `google/gemini-2.5-flash`
+#   - ai-gateway-controller in 3.6.0 accepts `auth.type: apikey` (Authorization: Bearer);
+#     populate Secret `vertex-access-token` (key: `api-key`) from `gcloud auth print-access-token`
+#     and refresh hourly via a CronJob.
+#
+# apiVersion: inference.opendatahub.io/v1alpha1
+# kind: ExternalProvider
+# metadata:
+#   name: vertex-gemini-provider
+#   namespace: llm
+# spec:
+#   provider: vertex-openai
+#   endpoint: us-central1-aiplatform.googleapis.com
+#   auth:
+#     type: apikey
+#     secretRef:
+#       name: vertex-access-token
+#   config:
+#     project: REPLACE_GCP_PROJECT_ID
+#     location: us-central1
+# ---
+# apiVersion: inference.opendatahub.io/v1alpha1
+# kind: ExternalModel
+# metadata:
+#   name: vertex-gemini-2-5-flash
+#   namespace: llm
+# spec:
+#   modelName: vertex-gemini-2-5-flash
+#   externalProviderRefs:
+#     - ref:
+#         name: vertex-gemini-provider
+#       targetModel: google/gemini-2.5-flash
+#       apiFormat: openai-chat
+#       path: /v1/projects/{project}/locations/{location}/endpoints/openapi/chat/completions
+#       weight: 100

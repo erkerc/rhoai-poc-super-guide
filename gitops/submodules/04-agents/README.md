@@ -17,9 +17,18 @@ Creates the `agents-poc` namespace and deploys `NemoGuardrails/nemo-poc-guardrai
 
 ## Apply & Test
 ```bash
+# 1. Deploy standalone/LLM NeMo Guardrails + platform default catalog ConfigMap
 oc apply -k submodules/04-agents
 oc wait --for=jsonpath='{.status.phase}'=Ready nemoguardrails/nemo-poc-guardrails -n agents-poc --timeout=180s
+
+# 2. Optional (RHOAI 3.6 GA): Deploy MaaS Gateway Guardrails (AIGuardrail + aiGatewayMode: true)
+#    Requires MaaS tenant namespace `models-as-a-service` (Submodule 01).
+oc apply -f submodules/04-agents/maas-gateway-guardrails.yaml
+oc get aiguardrail maas-poc-guardrail -n models-as-a-service
+oc get deploy -n redhat-ai-gateway-infra | grep nemo-maas-guardrails
 ```
+
+> **RHOAI 3.6.0 Caveat:** Do not attach `AIGuardrail` to a MaaS tenant that also serves `ExternalModel` resources on 3.6.0 (causes 401/403 on external models; attach to a tenant/subscription serving local `LLMInferenceService` models).
 
 ## Customizable Parameters
 - Update `models[0].model` and `models[0].parameters.base_url` in `nemo-guardrails.yaml` to match your deployed LLM (`LLMInferenceService` internal KServe Service or MaaS Gateway URL).

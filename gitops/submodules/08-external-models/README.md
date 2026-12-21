@@ -1,4 +1,4 @@
-# Submodule 08 — External Models (OpenAI, Anthropic Claude & Cloud LLMs)
+# Submodule 08 — External Models (OpenAI, Anthropic Claude, Google Gemini & Cloud LLMs)
 
 Exposes external foundation models through Red Hat OpenShift AI 3.6 GA (and 3.5+) Models-as-a-Service (MaaS) using the native `inference.opendatahub.io/v1alpha1` (`ExternalProvider` + `ExternalModel`) CRDs, **Praxis ExtProc** (auto-enabled in 3.6), and Multi-Provider API Passthrough.
 
@@ -10,9 +10,10 @@ Exposes external foundation models through Red Hat OpenShift AI 3.6 GA (and 3.5+
 
 ## Included Resources
 
-- `secrets.yaml` — Placeholder Secrets (`openai-api-key`, `anthropic-api-key`) in `llm` with required label `inference.llm-d.ai/ipp-managed: "true"`.
+- `secrets.yaml` — Placeholder Secrets (`openai-api-key`, `anthropic-api-key`, `gemini-api-key`) in `llm` with required label `inference.llm-d.ai/ipp-managed: "true"`.
 - `openai.yaml` — `ExternalProvider/openai-provider`, `ExternalModel/gpt-4o` (`openai-chat`), `ExternalModel/gpt-4o-responses` (`openai-responses` native passthrough), and their `MaaSModelRef`s.
 - `anthropic-claude.yaml` — `ExternalProvider/anthropic-provider`, `ExternalModel/claude-sonnet` (`apiFormat: messages` — supports both native `/v1/messages` passthrough for Claude Code and automatic OpenAI `/v1/chat/completions` translation), and `MaaSModelRef`.
+- `google-gemini.yaml` — `ExternalProvider/google-gemini-provider` (`provider: openai`, `endpoint: generativelanguage.googleapis.com`), `ExternalModel/gemini-2-5-flash` & `gemini-2-5-pro` (`path: /v1beta/openai/chat/completions`), `MaaSModelRef`s, plus a commented Google Vertex AI (`provider: vertex-openai`, `targetModel: google/gemini-2.5-flash`) option.
 - `maas-governance.yaml` — `MaaSSubscription/external-models-tier` and `MaaSAuthPolicy/external-models-access` in `models-as-a-service`.
 
 ## Prerequisites
@@ -36,6 +37,11 @@ oc create secret generic anthropic-api-key \
   --from-literal=api-key="${ANTHROPIC_UPSTREAM_KEY}" \
   -n llm --dry-run=client -o yaml | oc apply -f -
 oc label secret anthropic-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
+
+oc create secret generic gemini-api-key \
+  --from-literal=api-key="${GEMINI_UPSTREAM_KEY}" \
+  -n llm --dry-run=client -o yaml | oc apply -f -
+oc label secret gemini-api-key inference.llm-d.ai/ipp-managed=true -n llm --overwrite
 
 # 3. Verify reconciliation & auto-created Istio egress objects
 oc get externalprovider,externalmodel,maasmodelref -n llm

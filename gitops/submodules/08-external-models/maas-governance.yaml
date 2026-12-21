@@ -6,7 +6,7 @@ metadata:
   name: external-models-tier
   namespace: models-as-a-service
   annotations:
-    openshift.io/display-name: External Models PoC Tier (OpenAI & Claude)
+    openshift.io/display-name: External Models PoC Tier (OpenAI, Claude & Gemini)
 spec:
   owner:
     groups:
@@ -27,6 +27,16 @@ spec:
         - limit: 20000
           window: 1h
     - name: claude-sonnet
+      namespace: llm
+      tokenRateLimits:
+        - limit: 20000
+          window: 1h
+    - name: gemini-2-5-flash
+      namespace: llm
+      tokenRateLimits:
+        - limit: 20000
+          window: 1h
+    - name: gemini-2-5-pro
       namespace: llm
       tokenRateLimits:
         - limit: 20000
@@ -52,4 +62,8 @@ spec:
     - name: gpt-4o-responses
       namespace: llm
     - name: claude-sonnet
+      namespace: llm
+    - name: gemini-2-5-flash
+      namespace: llm
+    - name: gemini-2-5-pro
       namespace: llm

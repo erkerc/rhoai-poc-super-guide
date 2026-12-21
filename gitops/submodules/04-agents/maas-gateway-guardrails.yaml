@@ -1,0 +1,93 @@
+# RHOAI 3.6 GA — MaaS Gateway Guardrails Integration (`AIGuardrail` + `NemoGuardrails` `aiGatewayMode: true`)
+#
+# Applies into the MaaS tenant namespace (`models-as-a-service`).
+# When `spec.aiGatewayMode: true` is set on NemoGuardrails:
+#   - TrustyAI deploys the workload inside `redhat-ai-gateway-infra` as
+#     `deployment.apps/models-as-a-service-nemo-maas-guardrails` (cluster-internal only, no external Route).
+#   - `AIGuardrail/maas-poc-guardrail` exposes named checks (`pii`, `prompt-injection`, `safety`, `poc-presidio`)
+#     that you attach at 3 additive scopes:
+#       1. AITenant (`ai-tenants`)             -> org-wide baseline (e.g., PII masking on all models)
+#       2. MaaSTenantConfig (`models-as-a-service`) -> tenant-group rules
+#       3. MaaSSubscription (`models-as-a-service`) -> per-model checks (e.g., prompt-injection / safety)
+#
+# IMPORTANT RHOAI 3.6.0 CAVEAT:
+#   Do NOT attach an AIGuardrail to a MaaS tenant that also serves `ExternalModel` CRs on 3.6.0
+#   (known issue causes 401/403 on ExternalModel calls; internal LLMInferenceService models work cleanly).
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: NemoGuardrails
+metadata:
+  name: nemo-maas-guardrails
+  namespace: models-as-a-service
+  annotations:
+    security.opendatahub.io/enable-auth: "true"
+spec:
+  aiGatewayMode: true
+  exposeRoute: false
+  replicas: 1
+  allowedConsumers:
+    namespaces:
+      from: Same
+  nemoConfigs:
+    - name: default-pii
+      configMaps:
+        - trustyai-service-operator-nemo-guardrails-default-pii
+    - name: default-injection
+      configMaps:
+        - trustyai-service-operator-nemo-guardrails-default-injection
+      default: true
+    - name: default-safety
+      configMaps:
+        - trustyai-service-operator-nemo-guardrails-default-safety
+    # Optional: include custom platform catalog profile created by nemo-guardrails.yaml
+    - name: poc-presidio
+      configMaps:
+        - trustyai-service-operator-nemo-guardrails-default-poc-presidio
+---
+apiVersion: aigateway.opendatahub.io/v1alpha1
+kind: AIGuardrail
+metadata:
+  name: maas-poc-guardrail
+  namespace: models-as-a-service
+spec:
+  provider:
+    nemo:
+      ref:
+        name: nemo-maas-guardrails
+      timeout: 5s
+  checks:
+    - name: pii
+      configId: default-pii
+      phases:
+        - Input
+        - Output
+    - name: prompt-injection
+      configId: default-injection
+      phases:
+        - Input
+    - name: safety
+      configId: default-safety
+      phases:
+        - Input
+        - Output
+    - name: poc-presidio
+      configId: poc-presidio
+      phases:
+        - Input
+        - Output
+
+# =============================================================================
+# Post-Apply Attachment Commands (choose one or layer multiple scopes):
+#
+# 1) Tenant-wide PII masking on ALL local models in the default AITenant:
+#    oc patch aitenant models-as-a-service -n ai-tenants --type=merge \
+#      -p '{"spec":{"guardrails":[{"ref":{"name":"maas-poc-guardrail"},"checks":["pii"]}]}}'
+#    oc rollout status deployment/payload-processing -n openshift-ingress --timeout=300s
+#
+# 2) Per-model Prompt Injection + Custom Presidio Secrets check on a MaaSSubscription:
+#    oc patch maassubscription qwen3-8-subscription -n models-as-a-service --type=json \
+#      -p '[{"op":"add","path":"/spec/modelRefs/0/guardrails","value":[{"ref":{"name":"maas-poc-guardrail"},"checks":["prompt-injection","poc-presidio"]}]}]'
+#
+# 3) Verify AIGuardrail ACCEPTED=True and infra Deployment Ready (1/1):
+#    oc get aiguardrail maas-poc-guardrail -n models-as-a-service
+#    oc get deploy -n redhat-ai-gateway-infra | grep nemo-maas-guardrails
+# =============================================================================
