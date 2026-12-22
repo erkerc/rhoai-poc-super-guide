@@ -2675,6 +2675,14 @@ oc exec -n redhat-ods-monitoring statefulset/prometheus-data-science-monitorings
   <h5>Minimal footprint (<code>1x.demo</code> + 7d retention) <span class="chip v">verified</span></h5>
   <p>Name the <code>LokiStack</code> literally <code>usage</code> in <code>redhat-ods-monitoring</code> so the generated Service matches <code>usage-gateway-http.redhat-ods-monitoring.svc:8080/api/logs/v1/application/otlp</code>. Use <code>size: 1x.demo</code> (single replica per component) for resource-constrained PoCs.</p>
 </div>
+<div class="mini-note warn">
+  <h5>RHOAI 3.6 Managed Usage Logs &amp; Perses <code>usage-logs-all-secret</code> 404 Fix <span class="chip v">verified 3.6</span></h5>
+  <p>On RHOAI 3.6, usage logging is managed via <code>DSCInitialization.spec.monitoring.usageLogs</code> (creating <code>LokiStack/data-science-usage-logs-lokistack</code>). If Observability shows <code>Loki query_range error: 404 Not Found — secret &quot;usage-logs-all-secret&quot; doesn&#39;t exist</code> or Loki fails TLS against NooBaa S3:</p>
+  <ol>
+    <li>Provision an ODF NooBaa <code>ObjectBucketClaim</code> (<code>rhoai-usage-logs-obc</code>) and create <code>Secret/rhoai-usage-logs-s3</code> in <code>redhat-ods-monitoring</code> with <code>endpoint: http://s3.openshift-storage.svc:80</code> (HTTP makes Loki render <code>insecure: true</code> and avoids NooBaa Service CA TLS verification failures).</li>
+    <li>Enable <code>DSCInitialization.spec.monitoring.usageLogs</code> (<code>managementState: Managed</code>, <code>size: 1x.demo</code>, referencing <code>rhoai-usage-logs-s3</code>), ensure Perses datasource secret <code>usage-logs-all-secret</code> is provisioned, and set <code>MaasTenantConfig/default-tenant</code> <code>spec.telemetry.logs.captureUser: true</code>.</li>
+  </ol>
+</div>
 <div class="code"><div class="code-head"><span class="code-label">1. Provision NooBaa S3 bucket, service-ca bundle &amp; Loki S3 Secret</span><button class="copy">Copy</button></div><pre><code><span class="t-c"># Provision on-cluster S3 bucket via ODF/NooBaa (or substitute your own S3 bucket)</span>
 oc apply -f - <span class="t-s">&lt;&lt;'EOF'</span>
 <span class="t-k">apiVersion</span>: objectbucket.io/v1alpha1

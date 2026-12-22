@@ -382,6 +382,95 @@ spec:
           operator: Exists
           effect: NoSchedule"""
 
+YAML_HP_BLACKWELL = """# Live-verified RHOAI 3.6 HardwareProfile for AWS g7e.2xlarge (NVIDIA RTX PRO 6000 Blackwell 96GB)
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: nvidia-gpu-rtx-pro-6000-96gb
+  namespace: redhat-ods-applications
+  annotations:
+    opendatahub.io/display-name: "NVIDIA RTX PRO 6000 96GB (g7e.2xlarge)"
+    opendatahub.io/description: "Dedicated NVIDIA RTX PRO 6000 Blackwell Server Edition 96GB GPU on g7e.2xlarge (CUDA 13.2, SM120)"
+    opendatahub.io/disabled: "false"
+spec:
+  identifiers:
+    - displayName: CPU
+      identifier: cpu
+      resourceType: CPU
+      minCount: 1
+      defaultCount: 2
+      maxCount: 7
+    - displayName: Memory
+      identifier: memory
+      resourceType: Memory
+      minCount: 8Gi
+      defaultCount: 16Gi
+      maxCount: 48Gi
+    - displayName: NVIDIA GPU
+      identifier: nvidia.com/gpu
+      resourceType: Accelerator
+      minCount: 1
+      defaultCount: 1
+      maxCount: 1
+  scheduling:
+    type: Node
+    node:
+      nodeSelector:
+        node.kubernetes.io/instance-type: g7e.2xlarge
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule"""
+
+YAML_LLMD_QWEN4_CONFIG = """# Live-verified RHOAI 3.6 Single-Node Topology Config for Qwen4-35B-A3B-NVFP4 on Blackwell 96GB
+# Note: RHAIIS built-in vLLM 0.31.0+rhaiv.9.cuda lacks qwen4_moe & --tool-call-parser=qwen4;
+#       use quay.io/eercan/vllm-openai-ocp:qwen4 via baseRefs.
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceServiceConfig
+metadata:
+  name: llmd-single-node-qwen4-ocp
+  namespace: redhat-ods-applications
+  labels:
+    opendatahub.io/config-type: workload-single-node
+    opendatahub.io/dashboard: "true"
+  annotations:
+    openshift.io/display-name: "Single-Node · Qwen4 OCP (vLLM Qwen4 · Blackwell 96GB)"
+    openshift.io/description: "Single-node llm-d workload using quay.io/eercan/vllm-openai-ocp:qwen4 with native Qwen4 tool-calling, reasoning parser, and prefix caching on g7e.2xlarge."
+spec:
+  model:
+    uri: ""
+  replicas: 1
+  template:
+    containers:
+    - name: main
+      image: quay.io/eercan/vllm-openai-ocp:qwen4
+      imagePullPolicy: IfNotPresent
+      env:
+      - name: PYTORCH_CUDA_ALLOC_CONF
+        value: expandable_segments:True
+      - name: XDG_CACHE_HOME
+        value: /tmp/.cache
+      - name: TRITON_CACHE_DIR
+        value: /tmp/triton
+      - name: FLASHINFER_WORKSPACE_DIR
+        value: /tmp/flashinfer
+      - name: NUMBA_CACHE_DIR
+        value: /tmp/numba
+      - name: VLLM_ADDITIONAL_ARGS
+        value: >-
+          --max-model-len 32768 --max-num-seqs 32 --gpu-memory-utilization 0.90
+          --language-model-only --trust-remote-code --enable-prefix-caching
+          --enable-auto-tool-choice --tool-call-parser=qwen4 --reasoning-parser=qwen4
+      resources:
+        requests: { cpu: "2", memory: 16Gi, nvidia.com/gpu: "1" }
+        limits:   { cpu: "7", memory: 48Gi, nvidia.com/gpu: "1" }
+    nodeSelector:
+      node.kubernetes.io/instance-type: g7e.2xlarge
+    tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule"""
+
 YAML_HP_KUEUE = """# HardwareProfile using Kueue scheduling (mutually exclusive with scheduling.node)
 apiVersion: infrastructure.opendatahub.io/v1
 kind: HardwareProfile
@@ -803,6 +892,7 @@ On OCP 4.21+, the Technology Preview OLMv1 catalog may redirect OperatorHub inst
   {pt.inline_code("Inspect installed HardwareProfiles in redhat-ods-applications", CMD_CHECK_HP)}
   {pt.fold_note("HardwareProfile Scheduling Modes &amp; Migration from AcceleratorProfile", hp_notes, kind="info", hint="Expand details")}
   {pt.fold_code("Live-Verified HardwareProfile: NVidia GPU L40s 48GB (g6e.2xlarge)", YAML_HP_L40S, "YAML · Verified")}
+  {pt.fold_code("Live-Verified HardwareProfile: NVIDIA RTX PRO 6000 Blackwell 96GB (g7e.2xlarge)", YAML_HP_BLACKWELL, "YAML · Verified 3.6")}
   {pt.fold_code("Alternative HardwareProfile: Kueue-Managed Queue Scheduling", YAML_HP_KUEUE, "YAML")}
 </section>
 """)
@@ -929,6 +1019,7 @@ Enable <code>llmdTemplates: true</code> and <code>llmGatewayField: true</code> i
 
   {pt.inline_code("Verify LLMInferenceService &amp; Endpoint Picker (EPP) scheduler logs", CMD_LLMD_VERIFY)}
   {pt.fold_note("llm-d Deployment Topology Decision Matrix &amp; Feature Flags (RHOAI 3.5)", llmd_topology_notes, kind="info", hint="Expand topology matrix")}
+  {pt.fold_code("Live-Verified RHOAI 3.6 Single-Node Topology Config for Qwen4-35B-A3B-NVFP4 (Blackwell 96GB)", YAML_LLMD_QWEN4_CONFIG, "YAML · Verified 3.6")}
   {pt.fold_code("Multi-Replica LLMInferenceService + Inline EPP 4-Scorer Config (v1alpha1)", YAML_LLMD_EPP, "YAML")}
   {pt.fold_code("Disaggregated Prefill/Decode LLMInferenceService (v1alpha2 + spec.prefill)", YAML_LLMD_PD, "YAML")}
 </section>
@@ -1037,6 +1128,18 @@ Enable <code>llmdTemplates: true</code> and <code>llmGatewayField: true</code> i
         <td>Disaggregated P/D KV-cache transfer fails or falls back to local recompute</td>
         <td>Missing RDMA (RoCE v2 / IB) between pods or <code>NixlConnector</code> hash mismatch during rolling upgrade</td>
         <td>Verify RDMA interfaces on GPU nodes (NVLink cannot cross pod boundaries) and confirm prefill/decode pods run matching vLLM image versions.</td>
+      </tr>
+      <tr data-cat="llmd">
+        <td><span class="chip dark">llm-d</span></td>
+        <td><strong>Qwen4 35B A3B crash:</strong> <code>invalid tool call parser: qwen4</code> or <code>model type qwen4_moe</code> unrecognized</td>
+        <td>RHOAI 3.6 built-in RHAIIS vLLM (<code>0.31.0+rhaiv.9.cuda</code>) predates <code>Qwen4MoeForConditionalGeneration</code></td>
+        <td>Create a single-node <code>LLMInferenceServiceConfig</code> (<code>llmd-single-node-qwen4-ocp</code>) using <code>quay.io/eercan/vllm-openai-ocp:qwen4</code> with writable <code>/tmp</code> cache env vars and reference it in <code>spec.baseRefs</code>. Verified on <code>g7e.2xlarge</code> Blackwell 96 GB (21.2 GiB weights + 63.2 GiB KV cache, ~138&ndash;166 tok/s).</td>
+      </tr>
+      <tr data-cat="profile">
+        <td><span class="chip dark">Profile</span></td>
+        <td>New GPU pod stuck <code>Pending: 1 Insufficient nvidia.com/gpu</code> during <code>LLMInferenceService</code> update</td>
+        <td>Default <code>RollingUpdate</code> keeps the old crashing pod scheduled on the single GPU while creating the replacement</td>
+        <td>Scale the old crashing <code>ReplicaSet</code> to <code>0</code> (or toggle annotation <code>serving.kserve.io/stop: &quot;true&quot;</code> &rarr; <code>&quot;false&quot;</code>) to release the GPU immediately.</td>
       </tr>
     </tbody>
   </table>

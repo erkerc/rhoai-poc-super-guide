@@ -997,6 +997,9 @@ sys.exit(0 if (quality_ok and slo_ok) else 1)"""
         + '\n<tr data-cat="mlflow"><td><strong>RHOAI 3.6 Breaking Change:</strong> All MLflow jobs fail with <code>HTTP 400 x509: unknown authority</code> after upgrade</td><td>RHOAI 3.6 removed <code>MLFLOW_INSECURE_SKIP_VERIFY=true</code> and the generated CA bundle omits default self-signed ingress CA.</td><td>Copy <code>openshift-config-managed/default-ingress-cert</code> into a ConfigMap in the EvalHub namespace, reference it in <code>EvalHub.spec.mlflow.tls.caBundle</code>, and restart EvalHub pods.</td></tr>'
         + '\n<tr data-cat="garak"><td><strong>RHOAI 3.6:</strong> <code>garak-kfp</code> jobs fail with <code>401</code> or <code>ConnectTimeoutError</code> reaching DSPA</td><td>Port 8443 requires a token the job cannot send, and default DSP NetworkPolicy blocks port 8888.</td><td>Set <code>kfp_config.endpoint</code> to <code>https://ds-pipeline-dspa.&lt;ns&gt;.svc.cluster.local:8888</code> and add a <code>NetworkPolicy</code> allowing <code>app=evalhub,component=evaluation-job</code> pods to TCP port <code>8888</code>.</td></tr>'
         + '\n<tr data-cat="lmeval"><td><strong>RHOAI 3.6:</strong> <code>ifeval</code> fails with <code>Feature type &#39;Json&#39; not found</code></td><td>LMES <code>datasets</code> library lacks <code>Json</code> feature support for <code>google/IFEval</code>.</td><td>Use the <code>leaderboard_ifeval</code> benchmark instead (or stage a pre-processed offline dataset).</td></tr>'
+        + '\n<tr data-cat="lmeval"><td><strong>Qwen4 / custom-code models:</strong> <code>lm_evaluation_harness</code> fails with <code>The repository ... contains custom code ... pass trust_remote_code=True</code></td><td>The EvalHub <code>lm_evaluation_harness</code> adapter calls <code>AutoTokenizer.from_pretrained(&lt;model.name&gt;)</code> without <code>trust_remote_code=True</code> and ignores top-level <code>trust_remote_code</code> in <code>parameters</code>.</td><td>Set <code>&quot;tokenizer&quot;: &quot;Qwen/Qwen3-32B&quot;</code> (a standard HF tokenizer without custom Python code) inside <code>benchmarks[].parameters</code>. Verified on <code>RedHatAI/Qwen4-35B-A3B-NVFP4</code> (<code>arc_easy</code>: <code>acc=0.80</code>, <code>acc_norm=0.60</code>, PASS).</td></tr>'
+        + '\n<tr data-cat="guidellm"><td><strong>EvalHub <code>guidellm / quick_perf_test</code>:</strong> Fails with <code>SweepProfile sweep_size: Input should be greater than or equal to 2</code></td><td><code>quick_perf_test</code> runs <code>--profile sweep</code>, where <code>rate</code> maps to <code>sweep_size</code> and rejects <code>rate: 1</code>.</td><td>Pass <code>&quot;rate&quot;: 2</code> (or higher) for <code>quick_perf_test</code>, or use the <code>concurrent</code> benchmark with <code>&quot;rate&quot;: 2</code>.</td></tr>'
+        + '\n<tr data-cat="mlflow"><td><strong>RHOAI 3.6:</strong> EvalHub job fails on submit with <code>mlflow_request_failed</code> (<code>HTTP 400</code>)</td><td>MLflow workspace/TLS context is not initialized for the tenant when <code>experiment.name</code> is passed.</td><td>Configure <code>EvalHub.spec.mlflow.tls.caBundle</code> + MLflow workspace for the tenant, or omit <code>experiment</code> for standalone EvalHub runs.</td></tr>'
         + '\n</tbody></table></div>\n'
         + '</section>'
     )
@@ -1035,11 +1038,21 @@ spec:
     - name: MLFLOW_TRACKING_URI
       value: https://mlflow.redhat-ods-applications.svc.cluster.local:8443"""
 
+    rhoai36_live_bench = """<div class="tw"><table>
+<thead><tr><th>EvalHub Job (<code>demo-llm</code>)</th><th>Provider / Benchmark</th><th>Target Endpoint</th><th>Measured Result</th><th>Outcome</th></tr></thead>
+<tbody>
+<tr><td><code>qwen4-35b-a3b-lighteval-arc-easy</code></td><td><code>lighteval</code> / <code>arc:easy</code> (10 ex, zero-shot, no tokenizer override needed)</td><td>MaaS Gateway &rarr; Qwen4-35B-A3B-NVFP4 (Blackwell 96GB)</td><td><code>arc:easy.acc: 0.90</code> (90% zero-shot)</td><td><span class="chip v">COMPLETED</span></td></tr>
+<tr><td><code>qwen4-35b-a3b-lmeval-arc-easy</code></td><td><code>lm_evaluation_harness</code> / <code>arc_easy</code> (10 ex, <code>tokenizer: Qwen/Qwen3-32B</code>)</td><td>MaaS Gateway &rarr; Qwen4-35B-A3B-NVFP4 (Blackwell 96GB)</td><td><code>acc: 0.80</code>, <code>acc_norm: 0.60</code> (40 reqs in 2.6s)</td><td><span class="chip v">PASS</span></td></tr>
+<tr><td><code>qwen4-35b-a3b-blackwell-perf-sweep</code></td><td><code>guidellm</code> / <code>quick_perf_test</code> (<code>rate: 2</code>, 10 reqs)</td><td>MaaS Gateway &rarr; Qwen4-35B-A3B-NVFP4 (Blackwell 96GB)</td><td><code>138.88</code> out tok/s · <code>301.74</code> prompt tok/s · <code>342.8 ms</code> TTFT · <code>0.47 ms</code> ITL</td><td><span class="chip v">PASS</span></td></tr>
+<tr><td><code>qwen4-35b-a3b-concurrent-load</code></td><td><code>guidellm</code> / <code>concurrent</code> (<code>rate: 2</code>, 10 reqs)</td><td>MaaS Gateway &rarr; Qwen4-35B-A3B-NVFP4 (Blackwell 96GB)</td><td><code>137.38</code> out tok/s · <code>296.77</code> prompt tok/s · <code>273.5 ms</code> TTFT · <code>0.29 ms</code> ITL</td><td><span class="chip v">PASS</span></td></tr>
+</tbody></table></div>"""
+
     parts.append(
         '<section id="rhoai36">\n'
         + sec_head("ICO_RH_AI", "RHOAI 3.6 Upgrades", "LightEval, Inspect AI, HF/Git Data &amp; Python TrustyAI")
         + '<p class="lede">New GA providers (LightEval &amp; AISI Inspect AI), HF Hub/Git data sources, Python-native TrustyAI with PostgreSQL, and <code>spec.mlflow.tls.caBundle</code> replacing <code>MLFLOW_INSECURE_SKIP_VERIFY</code>.</p>\n'
         + pt.fold_note("RHOAI 3.6 EvalHub &amp; TrustyAI Changes (GA / TP / Breaking)", rhoai36_eval_notes, kind="info", hint="6 major 3.6 updates")
+        + pt.fold_note("Live-Verified RHOAI 3.6 EvalHub Results (Qwen4-35B-A3B-NVFP4 on Blackwell 96GB via MaaS)", rhoai36_live_bench, kind="ok", hint="4 completed benchmarks")
         + pt.fold_code("RHOAI 3.6 EvalHub YAML (LightEval + Inspect AI + MLflow CA Bundle)", rhoai36_eval_yaml, "YAML")
         + "\n</section>"
     )

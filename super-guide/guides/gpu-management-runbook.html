@@ -670,6 +670,48 @@ On OCP 4.21+, the Technology Preview OLMv1 catalog may redirect OperatorHub inst
           <span class="hl-key">effect</span>: NoSchedule</code></pre></div>
 </details>
 <details class="fold code-fold lang-yaml">
+<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge yaml">YAML</span><span>Live-Verified HardwareProfile: NVIDIA RTX PRO 6000 Blackwell 96GB (g7e.2xlarge)</span></span><span class="s-right"><span class="s-hint">39 lines · YAML · Verified 3.6</span><button class="copy-btn" type="button">Copy</button></span></summary>
+<div class="fold-body"><pre><code class="lang-yaml" data-hl="1"><span class="hl-com"># Live-verified RHOAI 3.6 HardwareProfile for AWS g7e.2xlarge (NVIDIA RTX PRO 6000 Blackwell 96GB)</span>
+<span class="hl-k8s">apiVersion</span>: infrastructure.opendatahub.io/v1
+<span class="hl-k8s">kind</span>: HardwareProfile
+<span class="hl-k8s">metadata</span>:
+  <span class="hl-key">name</span>: nvidia-gpu-rtx-pro-6000-96gb
+  <span class="hl-key">namespace</span>: redhat-ods-applications
+  <span class="hl-key">annotations</span>:
+    <span class="hl-key">opendatahub.io/display-name</span>: <span class="hl-str">"NVIDIA RTX PRO 6000 96GB (g7e.2xlarge)"</span>
+    <span class="hl-key">opendatahub.io/description</span>: <span class="hl-str">"Dedicated NVIDIA RTX PRO 6000 Blackwell Server Edition 96GB GPU on g7e.2xlarge (CUDA 13.2, SM120)"</span>
+    <span class="hl-key">opendatahub.io/disabled</span>: <span class="hl-str">"false"</span>
+<span class="hl-k8s">spec</span>:
+  <span class="hl-key">identifiers</span>:
+    <span class="hl-dash">- </span><span class="hl-key">displayName</span>: CPU
+      <span class="hl-key">identifier</span>: cpu
+      <span class="hl-key">resourceType</span>: CPU
+      <span class="hl-key">minCount</span>: <span class="hl-num">1</span>
+      <span class="hl-key">defaultCount</span>: <span class="hl-num">2</span>
+      <span class="hl-key">maxCount</span>: <span class="hl-num">7</span>
+    <span class="hl-dash">- </span><span class="hl-key">displayName</span>: Memory
+      <span class="hl-key">identifier</span>: memory
+      <span class="hl-key">resourceType</span>: Memory
+      <span class="hl-key">minCount</span>: <span class="hl-num">8Gi</span>
+      <span class="hl-key">defaultCount</span>: <span class="hl-num">16Gi</span>
+      <span class="hl-key">maxCount</span>: <span class="hl-num">48Gi</span>
+    <span class="hl-dash">- </span><span class="hl-key">displayName</span>: NVIDIA GPU
+      <span class="hl-key">identifier</span>: nvidia.com/gpu
+      <span class="hl-key">resourceType</span>: Accelerator
+      <span class="hl-key">minCount</span>: <span class="hl-num">1</span>
+      <span class="hl-key">defaultCount</span>: <span class="hl-num">1</span>
+      <span class="hl-key">maxCount</span>: <span class="hl-num">1</span>
+  <span class="hl-key">scheduling</span>:
+    <span class="hl-key">type</span>: Node
+    <span class="hl-key">node</span>:
+      <span class="hl-key">nodeSelector</span>:
+        <span class="hl-key">node.kubernetes.io/instance-type</span>: g7e.2xlarge
+      <span class="hl-key">tolerations</span>:
+        <span class="hl-dash">- </span><span class="hl-key">key</span>: nvidia.com/gpu
+          <span class="hl-key">operator</span>: Exists
+          <span class="hl-key">effect</span>: NoSchedule</code></pre></div>
+</details>
+<details class="fold code-fold lang-yaml">
 <summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge yaml">YAML</span><span>Alternative HardwareProfile: Kueue-Managed Queue Scheduling</span></span><span class="s-right"><span class="s-hint">35 lines · YAML</span><button class="copy-btn" type="button">Copy</button></span></summary>
 <div class="fold-body"><pre><code class="lang-yaml" data-hl="1"><span class="hl-com"># HardwareProfile using Kueue scheduling (mutually exclusive with scheduling.node)</span>
 <span class="hl-k8s">apiVersion</span>: infrastructure.opendatahub.io/v1
@@ -1168,6 +1210,57 @@ Enable <code>llmdTemplates: true</code> and <code>llmGatewayField: true</code> i
 </div>
 </details>
 <details class="fold code-fold lang-yaml">
+<summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge yaml">YAML</span><span>Live-Verified RHOAI 3.6 Single-Node Topology Config for Qwen4-35B-A3B-NVFP4 (Blackwell 96GB)</span></span><span class="s-right"><span class="s-hint">48 lines · YAML · Verified 3.6</span><button class="copy-btn" type="button">Copy</button></span></summary>
+<div class="fold-body"><pre><code class="lang-yaml" data-hl="1"><span class="hl-com"># Live-verified RHOAI 3.6 Single-Node Topology Config for Qwen4-35B-A3B-NVFP4 on Blackwell 96GB</span>
+<span class="hl-com"># Note: RHAIIS built-in vLLM 0.31.0+rhaiv.9.cuda lacks qwen4_moe &amp; --tool-call-parser=qwen4;</span>
+<span class="hl-com">#       use quay.io/eercan/vllm-openai-ocp:qwen4 via baseRefs.</span>
+<span class="hl-k8s">apiVersion</span>: serving.kserve.io/v1alpha2
+<span class="hl-k8s">kind</span>: LLMInferenceServiceConfig
+<span class="hl-k8s">metadata</span>:
+  <span class="hl-key">name</span>: llmd-single-node-qwen4-ocp
+  <span class="hl-key">namespace</span>: redhat-ods-applications
+  <span class="hl-key">labels</span>:
+    <span class="hl-key">opendatahub.io/config-type</span>: workload-single-node
+    <span class="hl-key">opendatahub.io/dashboard</span>: <span class="hl-str">"true"</span>
+  <span class="hl-key">annotations</span>:
+    <span class="hl-key">openshift.io/display-name</span>: <span class="hl-str">"Single-Node · Qwen4 OCP (vLLM Qwen4 · Blackwell 96GB)"</span>
+    <span class="hl-key">openshift.io/description</span>: <span class="hl-str">"Single-node llm-d workload using quay.io/eercan/vllm-openai-ocp:qwen4 with native Qwen4 tool-calling, reasoning parser, and prefix caching on g7e.2xlarge."</span>
+<span class="hl-k8s">spec</span>:
+  <span class="hl-key">model</span>:
+    <span class="hl-key">uri</span>: <span class="hl-str">""</span>
+  <span class="hl-key">replicas</span>: <span class="hl-num">1</span>
+  <span class="hl-key">template</span>:
+    <span class="hl-k8s">containers</span>:
+    <span class="hl-dash">- </span><span class="hl-key">name</span>: main
+      <span class="hl-key">image</span>: quay.io/eercan/vllm-openai-ocp:qwen4
+      <span class="hl-key">imagePullPolicy</span>: IfNotPresent
+      <span class="hl-k8s">env</span>:
+      <span class="hl-dash">- </span><span class="hl-key">name</span>: PYTORCH_CUDA_ALLOC_CONF
+        <span class="hl-key">value</span>: expandable_segments:True
+      <span class="hl-dash">- </span><span class="hl-key">name</span>: XDG_CACHE_HOME
+        <span class="hl-key">value</span>: /tmp/.cache
+      <span class="hl-dash">- </span><span class="hl-key">name</span>: TRITON_CACHE_DIR
+        <span class="hl-key">value</span>: /tmp/triton
+      <span class="hl-dash">- </span><span class="hl-key">name</span>: FLASHINFER_WORKSPACE_DIR
+        <span class="hl-key">value</span>: /tmp/flashinfer
+      <span class="hl-dash">- </span><span class="hl-key">name</span>: NUMBA_CACHE_DIR
+        <span class="hl-key">value</span>: /tmp/numba
+      <span class="hl-dash">- </span><span class="hl-key">name</span>: VLLM_ADDITIONAL_ARGS
+        <span class="hl-key">value</span>: <span class="hl-dash">&gt;-</span>
+          --max-model-len 32768 --max-num-seqs 32 --gpu-memory-utilization 0.90
+          --language-model-only --trust-remote-code --enable-prefix-caching
+          --enable-auto-tool-choice --tool-call-parser=qwen4 --reasoning-parser=qwen4
+      <span class="hl-k8s">resources</span>:
+        <span class="hl-key">requests</span>: { cpu: <span class="hl-str">"2"</span>, memory: 16Gi, nvidia.com/gpu: <span class="hl-str">"1"</span> }
+        <span class="hl-key">limits</span>:   { cpu: <span class="hl-str">"7"</span>, memory: 48Gi, nvidia.com/gpu: <span class="hl-str">"1"</span> }
+    <span class="hl-key">nodeSelector</span>:
+      <span class="hl-key">node.kubernetes.io/instance-type</span>: g7e.2xlarge
+    <span class="hl-key">tolerations</span>:
+    <span class="hl-dash">- </span><span class="hl-key">key</span>: nvidia.com/gpu
+      <span class="hl-key">operator</span>: Exists
+      <span class="hl-key">effect</span>: NoSchedule</code></pre></div>
+</details>
+<details class="fold code-fold lang-yaml">
 <summary><span class="s-left"><span class="chev">▸</span><span class="lang-badge yaml">YAML</span><span>Multi-Replica LLMInferenceService + Inline EPP 4-Scorer Config (v1alpha1)</span></span><span class="s-right"><span class="s-hint">58 lines · YAML</span><button class="copy-btn" type="button">Copy</button></span></summary>
 <div class="fold-body"><pre><code class="lang-yaml" data-hl="1"><span class="hl-com"># Multi-replica LLMInferenceService with RHOAI 3.5 default 4-scorer EPP profile (2:2:3:2)</span>
 <span class="hl-k8s">apiVersion</span>: serving.kserve.io/v1alpha1
@@ -1325,7 +1418,7 @@ set <span class="hl-flg">-euo</span> pipefail
 </div>
 </div>
 <p class="lede">Filter by subsystem or search for the pod event.</p>
-<details class="fold warn"><summary><span class="s-left"><span class="chev">▸</span><span>Troubleshooting matrix (search &amp; filter)</span></span><span class="s-right"><span class="s-hint">11 issues</span></span></summary><div class="fold-body"><div class="filter-bar">
+<details class="fold warn"><summary><span class="s-left"><span class="chev">▸</span><span>Troubleshooting matrix (search &amp; filter)</span></span><span class="s-right"><span class="s-hint">13 issues</span></span></summary><div class="fold-body"><div class="filter-bar">
 <input class="filter-input" id="tSearch" placeholder="Filter symptoms, CRDs, or errors (e.g. OLMv1, Pending, OOM, NIXL, RHOAIENG)..." type="search"/>
 <button class="fpill active" data-cat="all" type="button">All</button>
 <button class="fpill" data-cat="gpu" type="button">GPU Operator</button>
@@ -1402,6 +1495,18 @@ set <span class="hl-flg">-euo</span> pipefail
 <td>Disaggregated P/D KV-cache transfer fails or falls back to local recompute</td>
 <td>Missing RDMA (RoCE v2 / IB) between pods or <code>NixlConnector</code> hash mismatch during rolling upgrade</td>
 <td>Verify RDMA interfaces on GPU nodes (NVLink cannot cross pod boundaries) and confirm prefill/decode pods run matching vLLM image versions.</td>
+</tr>
+<tr data-cat="llmd">
+<td><span class="chip dark">llm-d</span></td>
+<td><strong>Qwen4 35B A3B crash:</strong> <code>invalid tool call parser: qwen4</code> or <code>model type qwen4_moe</code> unrecognized</td>
+<td>RHOAI 3.6 built-in RHAIIS vLLM (<code>0.31.0+rhaiv.9.cuda</code>) predates <code>Qwen4MoeForConditionalGeneration</code></td>
+<td>Create a single-node <code>LLMInferenceServiceConfig</code> (<code>llmd-single-node-qwen4-ocp</code>) using <code>quay.io/eercan/vllm-openai-ocp:qwen4</code> with writable <code>/tmp</code> cache env vars and reference it in <code>spec.baseRefs</code>. Verified on <code>g7e.2xlarge</code> Blackwell 96 GB (21.2 GiB weights + 63.2 GiB KV cache, ~138–166 tok/s).</td>
+</tr>
+<tr data-cat="profile">
+<td><span class="chip dark">Profile</span></td>
+<td>New GPU pod stuck <code>Pending: 1 Insufficient nvidia.com/gpu</code> during <code>LLMInferenceService</code> update</td>
+<td>Default <code>RollingUpdate</code> keeps the old crashing pod scheduled on the single GPU while creating the replacement</td>
+<td>Scale the old crashing <code>ReplicaSet</code> to <code>0</code> (or toggle annotation <code>serving.kserve.io/stop: "true"</code> → <code>"false"</code>) to release the GPU immediately.</td>
 </tr>
 </tbody>
 </table>
